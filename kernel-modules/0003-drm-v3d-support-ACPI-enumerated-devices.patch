@@ -1,0 +1,203 @@
+From 472b2ba08efac179a839e322cf86e6146f1e14a6 Mon Sep 17 00:00:00 2001
+From: mjallen18 <matt.l.jallen@gmail.com>
+Date: Wed, 11 Nov 2026 07:05:32 -0600
+Subject: [PATCH] drm/v3d: support ACPI-enumerated devices
+
+The Raspberry Pi 5 firmware can describe the BCM2712 V3D in ACPI as a
+PRP0001 device whose _DSD carries the "brcm,2712-v3d" compatible, with
+_PS0/_PS3 for power and _RST for reset. v3d only worked with an of_node:
+
+ - It read its match data with of_device_get_match_data(), which returns
+   NULL without an of_node, so the generation read as 0 and probe went on
+   to demand a "gca" region. Use device_get_match_data(), which also
+   matches a PRP0001 device against the of_match_table.
+ - It mapped its registers by resource name, and ACPI resources have no
+   names. When the device has an ACPI companion, map them by index in
+   the order hub, core0, sms, gca.
+ - Without a reset controller it fell back to the GR bridge, which is not
+   part of the ACPI description. Under ACPI, skip mapping "bridge" and
+   reset through device_reset_optional(), which evaluates the device's
+   _RST method; a device without _RST is left as it is.
+
+The ACPI PM domain runs _PS0/_PS3 around the runtime PM callbacks, and
+the clock is optional already. But _PS0 has no way to report failure: if
+the firmware gives up powering the GPU, ACPI still records D0 and
+v3d_power_resume() goes on to access registers of an unpowered block.
+Under ACPI, v3d_power_resume() therefore reads the real state through
+_PSC with acpi_device_update_power() first and fails with -EIO unless it
+is D0. Every resume goes through it, probe included, which then fails
+the same way as on any other runtime resume error.
+
+Devicetree devices have no ACPI companion, so every new branch is skipped
+for them (the power check returns 0 straight away), and
+device_get_match_data() resolves to of_device_get_match_data() for an
+of_node.
+---
+ drivers/gpu/drm/v3d/v3d_drv.c   | 26 +++++++++++++++++++---
+ drivers/gpu/drm/v3d/v3d_gem.c   |  9 ++++++--
+ drivers/gpu/drm/v3d/v3d_power.c | 38 +++++++++++++++++++++++++++++++++
+ 3 files changed, 68 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/gpu/drm/v3d/v3d_drv.c b/drivers/gpu/drm/v3d/v3d_drv.c
+index 8d914db..5ce797f 100644
+--- a/drivers/gpu/drm/v3d/v3d_drv.c
++++ b/drivers/gpu/drm/v3d/v3d_drv.c
+@@ -16,6 +16,7 @@
+  * shader dispatch).
+  */
+ 
++#include <linux/acpi.h>
+ #include <linux/clk.h>
+ #include <linux/device.h>
+ #include <linux/dma-mapping.h>
+@@ -24,6 +25,7 @@
+ #include <linux/of.h>
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
++#include <linux/property.h>
+ #include <linux/sched/clock.h>
+ #include <linux/reset.h>
+ 
+@@ -302,10 +304,27 @@ static const struct of_device_id v3d_of_match[] = {
+ };
+ MODULE_DEVICE_TABLE(of, v3d_of_match);
+ 
++/*
++ * ACPI resources have no names, so an ACPI-enumerated device lists its
++ * register blocks in this order instead.
++ */
++static const char * const v3d_acpi_regs[] = { "hub", "core0", "sms", "gca" };
++
+ static int
+ map_regs(struct v3d_dev *v3d, void __iomem **regs, const char *name)
+ {
+-	*regs = devm_platform_ioremap_resource_byname(v3d_to_pdev(v3d), name);
++	struct platform_device *pdev = v3d_to_pdev(v3d);
++	int index;
++
++	if (has_acpi_companion(&pdev->dev)) {
++		index = match_string(v3d_acpi_regs, ARRAY_SIZE(v3d_acpi_regs),
++				     name);
++		if (index < 0)
++			return index;
++		*regs = devm_platform_ioremap_resource(pdev, index);
++	} else {
++		*regs = devm_platform_ioremap_resource_byname(pdev, name);
++	}
+ 	return PTR_ERR_OR_ZERO(*regs);
+ }
+ 
+@@ -328,7 +347,7 @@ static int v3d_platform_drm_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, drm);
+ 
+-	gen = (uintptr_t)of_device_get_match_data(dev);
++	gen = (uintptr_t)device_get_match_data(dev);
+ 	v3d->ver = gen;
+ 
+ 	ret = map_regs(v3d, &v3d->hub_regs, "hub");
+@@ -356,7 +375,8 @@ static int v3d_platform_drm_probe(struct platform_device *pdev)
+ 		return dev_err_probe(dev, PTR_ERR(v3d->reset),
+ 				     "Failed to get reset control\n");
+ 
+-	if (!v3d->reset) {
++	/* Under ACPI, v3d_reset_v3d() resets through _RST instead. */
++	if (!v3d->reset && !has_acpi_companion(dev)) {
+ 		ret = map_regs(v3d, &v3d->bridge_regs, "bridge");
+ 		if (ret) {
+ 			dev_err(dev, "Failed to get bridge registers\n");
+diff --git a/drivers/gpu/drm/v3d/v3d_gem.c b/drivers/gpu/drm/v3d/v3d_gem.c
+index bc88ebd..14ed388 100644
+--- a/drivers/gpu/drm/v3d/v3d_gem.c
++++ b/drivers/gpu/drm/v3d/v3d_gem.c
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0+
+ /* Copyright (C) 2014-2018 Broadcom */
+ 
++#include <linux/acpi.h>
+ #include <linux/device.h>
+ #include <linux/dma-mapping.h>
+ #include <linux/io.h>
+@@ -102,10 +103,14 @@ v3d_reset_by_bridge(struct v3d_dev *v3d)
+ static void
+ v3d_reset_v3d(struct v3d_dev *v3d)
+ {
+-	if (v3d->reset)
++	if (v3d->reset) {
+ 		reset_control_reset(v3d->reset);
+-	else
++	} else if (has_acpi_companion(v3d->drm.dev)) {
++		if (device_reset_optional(v3d->drm.dev))
++			drm_err(&v3d->drm, "Failed to reset V3D through _RST\n");
++	} else {
+ 		v3d_reset_by_bridge(v3d);
++	}
+ 
+ 	v3d_init_hw_state(v3d);
+ }
+diff --git a/drivers/gpu/drm/v3d/v3d_power.c b/drivers/gpu/drm/v3d/v3d_power.c
+index f608e6d..c908e1b 100644
+--- a/drivers/gpu/drm/v3d/v3d_power.c
++++ b/drivers/gpu/drm/v3d/v3d_power.c
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0+
+ /* Copyright (C) 2026 Raspberry Pi */
+ 
++#include <linux/acpi.h>
+ #include <linux/clk.h>
+ 
+ #include <drm/drm_print.h>
+@@ -8,6 +9,39 @@
+ #include "v3d_drv.h"
+ #include "v3d_regs.h"
+ 
++#ifdef CONFIG_ACPI
++/*
++ * _PS0 cannot report failure, so ACPI records D0 even when the firmware
++ * gave up powering the GPU. Check _PSC before touching any register.
++ */
++static int
++v3d_acpi_check_powered(struct device *dev)
++{
++	struct acpi_device *adev = ACPI_COMPANION(dev);
++	int state, ret;
++
++	if (!adev)
++		return 0;
++
++	ret = acpi_device_update_power(adev, &state);
++	if (ret)
++		return ret;
++
++	if (state != ACPI_STATE_D0) {
++		dev_err(dev, "ACPI failed to power up V3D (D%d)\n", state);
++		return -EIO;
++	}
++
++	return 0;
++}
++#else
++static int
++v3d_acpi_check_powered(struct device *dev)
++{
++	return 0;
++}
++#endif
++
+ static int
+ v3d_resume_sms(struct v3d_dev *v3d)
+ {
+@@ -80,6 +114,10 @@ int v3d_power_resume(struct device *dev)
+ 	struct v3d_dev *v3d = to_v3d_dev(drm);
+ 	int ret;
+ 
++	ret = v3d_acpi_check_powered(dev);
++	if (ret)
++		return ret;
++
+ 	ret = clk_prepare_enable(v3d->clk);
+ 	if (ret)
+ 		return ret;
+-- 
+2.56.0
+
