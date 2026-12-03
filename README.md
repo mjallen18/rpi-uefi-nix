@@ -120,5 +120,12 @@ For a **devicetree** boot instead, leave `acpi.enable` off, set
 
 ## Checks
 
-`nix flake check` evaluates `nixosConfigurations.example-pi5`, a minimal
-Pi 5 ACPI configuration. `nix fmt` formats the code.
+- `example-pi5-eval` (every system) evaluates `nixosConfigurations.example-pi5`,
+  a minimal Pi 5 ACPI configuration.
+- `acpi-kernel-modules` (aarch64-linux) builds the four ACPI modules against
+  nixpkgs `linuxPackages_latest`, so a `nix flake update` that breaks a patch
+  fails here. On x86_64, `nix flake check` skips it; run
+  `nix build .#checks.aarch64-linux.acpi-kernel-modules` with an aarch64
+  builder or binfmt.
+
+`nix fmt` formats the code.

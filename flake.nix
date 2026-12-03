@@ -61,13 +61,27 @@
 
       nixosConfigurations.example-pi5 = examplePi5;
 
-      checks = forAllSystems (pkgs: {
-        # Evaluation only: forces the whole module and the firmware/kernel
-        # module derivations without building them.
-        example-pi5-eval = pkgs.writeText "example-pi5-eval" (
-          builtins.unsafeDiscardStringContext examplePi5.config.system.build.toplevel.drvPath
-        );
-      });
+      checks =
+        lib.recursiveUpdate
+          (forAllSystems (pkgs: {
+            # Evaluation only: forces the whole module and the firmware/kernel
+            # module derivations without building them.
+            example-pi5-eval = pkgs.writeText "example-pi5-eval" (
+              builtins.unsafeDiscardStringContext examplePi5.config.system.build.toplevel.drvPath
+            );
+          }))
+          {
+            # The ACPI module patches break when mainline changes those drivers;
+            # build them against the newest kernel so a flake update catches it.
+            # aarch64 only: on x86_64 run
+            #   nix build .#checks.aarch64-linux.acpi-kernel-modules
+            # with an aarch64 builder.
+            aarch64-linux.acpi-kernel-modules =
+              let
+                pkgs = nixpkgs.legacyPackages.aarch64-linux;
+              in
+              pkgs.linkFarmFromDrvs "acpi-kernel-modules" (import ./kernel-modules pkgs.linuxPackages_latest);
+          };
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
     };

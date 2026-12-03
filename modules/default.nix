@@ -226,12 +226,7 @@ in
         # With both tables exposed the arm64 kernel prefers the devicetree.
         boot.kernelParams = [ "acpi=force" ];
 
-        boot.extraModulePackages = map (f: kernelPackages.callPackage f { }) [
-          ../kernel-modules/macb-acpi.nix
-          ../kernel-modules/pinctrl-rp1-acpi.nix
-          ../kernel-modules/v3d-acpi.nix
-          ../kernel-modules/rpi5-cpufreq.nix
-        ];
+        boot.extraModulePackages = import ../kernel-modules kernelPackages;
 
         boot.initrd.availableKernelModules = [
           "nvme"
