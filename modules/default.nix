@@ -31,16 +31,10 @@ let
     ${cfg.extraConfig}
   '';
 
-  installFirmware = pkgs.buildPackages.replaceVarsWith {
-    src = ./install-firmware.sh;
-    isExecutable = true;
-    replacements = {
-      inherit (pkgs.buildPackages) bash;
-      path = lib.makeBinPath [ pkgs.buildPackages.coreutils ];
-      firmware = cfg.firmwarePackage;
-      uefi = cfg.package;
-      inherit configTxt;
-    };
+  installFirmware = import ./installer.nix {
+    inherit pkgs configTxt;
+    firmware = cfg.firmwarePackage;
+    uefi = cfg.package;
   };
 
   kernelPackages = config.boot.kernelPackages;

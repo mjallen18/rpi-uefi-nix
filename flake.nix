@@ -69,6 +69,38 @@
             example-pi5-eval = pkgs.writeText "example-pi5-eval" (
               builtins.unsafeDiscardStringContext examplePi5.config.system.build.toplevel.drvPath
             );
+
+            # The installer must leave RPI_EFI.fd writable (EDK2's FAT driver
+            # refuses to write back a read-only file, so settings never
+            # persist) and carry the stored NV region over each install. Runs
+            # the real script against fake images.
+            install-firmware-nv =
+              let
+                test = ./tests/install-firmware-nv.sh;
+                fakeNew = pkgs.runCommand "fake-rpi-efi" { } ''
+                  mkdir $out
+                  bash ${test} mkimg $out/RPI_EFI.fd A N
+                '';
+                fakeFirmware = pkgs.runCommand "fake-raspberrypi-firmware" { } ''
+                  mkdir -p $out/share/raspberrypi/boot
+                  touch $out/share/raspberrypi/boot/bootcode.bin
+                '';
+                installer = import ./modules/installer.nix {
+                  inherit pkgs;
+                  firmware = fakeFirmware;
+                  uefi = fakeNew;
+                  configTxt = pkgs.writeText "config.txt" "";
+                };
+              in
+              pkgs.runCommand "install-firmware-nv-test"
+                {
+                  BUILDER = installer;
+                  NEW = "${fakeNew}/RPI_EFI.fd";
+                }
+                ''
+                  bash ${test}
+                  touch $out
+                '';
           }))
           {
             # The ACPI module patches break when mainline changes those drivers;

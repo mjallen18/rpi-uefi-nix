@@ -122,6 +122,9 @@ For a **devicetree** boot instead, leave `acpi.enable` off, set
 
 - `example-pi5-eval` (every system) evaluates `nixosConfigurations.example-pi5`,
   a minimal Pi 5 ACPI configuration.
+- `install-firmware-nv` (every system) runs the real installer against fake
+  images: fresh install, NV-region carry-over, `.prev` handling, and refusal
+  to splice a size-mismatched or header-less file.
 - `acpi-kernel-modules` (aarch64-linux) builds the four ACPI modules against
   nixpkgs `linuxPackages_latest`, so a `nix flake update` that breaks a patch
   fails here. On x86_64, `nix flake check` skips it; run
