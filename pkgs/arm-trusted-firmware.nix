@@ -30,6 +30,8 @@ stdenv.mkDerivation {
 
   buildFlags = [ "all" ];
   enableParallelBuilding = true;
+  # Bare-metal EL3 code: no wrapper hardening flags, as nixpkgs' own TF-A
+  # builder. (nix-config's pre-flake build kept them; its bl31 differs.)
   hardeningDisable = [ "all" ];
 
   installPhase = ''

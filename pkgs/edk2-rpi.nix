@@ -86,6 +86,10 @@ stdenv.mkDerivation {
     rm -rf edk2/BaseTools
     ln -s ${baseTools}/BaseTools edk2/BaseTools
   ''
+  + lib.optionalString (src ? buildEpoch) ''
+    substituteInPlace edk2-platforms/Platform/RaspberryPi/Library/RpiRtcLib/RpiRtcLib.inf \
+      --replace-fail '-DBUILD_EPOCH=`date +%s`' '-DBUILD_EPOCH=${toString src.buildEpoch}'
+  ''
   + lib.optionalString (systemTableMode != null) ''
     substituteInPlace edk2-platforms/Platform/RaspberryPi/RPi${model}/RPi${model}.dsc \
       --replace-fail \

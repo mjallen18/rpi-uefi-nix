@@ -24,6 +24,12 @@ They're available for `aarch64-linux` (native) and `x86_64-linux`
 nix build github:<owner>/rpi-uefi-nixos#edk2-rpi5
 ```
 
+Builds are reproducible: rebuilding a pin gives a bit-identical
+`RPI_EFI.fd`, so an image can be compared with the one a board runs. (The
+Pi 5 RTC library's "earliest valid time" is pinned to the edk2-platforms
+commit time instead of the build time; see `buildEpoch` in
+`pkgs/sources.nix`.)
+
 The package set takes overrides, e.g.
 `edk2-rpi5.override { systemTableMode = 1; buildType = "DEBUG"; }`.
 Pins live in `pkgs/sources.nix`. `overlays.default` adds the set as

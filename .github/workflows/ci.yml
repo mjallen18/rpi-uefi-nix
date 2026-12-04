@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Weekly against the newest nixpkgs: catches the ACPI kernel-module patches
+  # breaking on a kernel bump before a consumer's flake update does.
+  schedule:
+    - cron: "17 6 * * 1"
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # x86_64: evaluation, installer and config.txt checks, and both
+          # firmware images cross-compiled.
+          - runner: ubuntu-24.04
+          # aarch64: the same checks plus the ACPI kernel modules against
+          # linuxPackages_latest, and the firmware built natively.
+          - runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Update nixpkgs (scheduled run only)
+        if: github.event_name == 'schedule'
+        run: nix flake update nixpkgs
+      - name: nix flake check
+        run: nix flake check -L --keep-going
+      - name: Build firmware
+        run: nix build -L --keep-going .#edk2-rpi4 .#edk2-rpi5
+      # Builds a second time and fails unless the output is bit-identical, so
+      # a firmware image can be compared byte for byte with the one a board
+      # already runs.
+      - name: Check firmware is reproducible
+        run: nix build --rebuild --keep-going .#edk2-rpi4 .#edk2-rpi5

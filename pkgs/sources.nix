@@ -34,6 +34,11 @@ in
     edk2-platforms =
       gh "mjallen18" "edk2-platforms" "c581cc3e6c8153a2eac673322d5ddac5114cfb40"
         "sha256-qZQKZxfBCHutBd0z4u7Dg57Bks9pXgLYqKvmFp1sINs=";
+    # Commit time of the edk2-platforms pin above; bump them together.
+    # RpiRtcLib treats it as the earliest valid clock time, and upstream
+    # stamps the build time there instead (`date +%s`), which made every
+    # build differ.
+    buildEpoch = 1794429495;
     inherit arm-trusted-firmware;
   };
 

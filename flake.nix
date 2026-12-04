@@ -70,6 +70,40 @@
               builtins.unsafeDiscardStringContext examplePi5.config.system.build.toplevel.drvPath
             );
 
+            # config.txt rendering against a stored expectation. After an
+            # intended change, regenerate tests/config-txt.golden with the
+            # command in the failure message.
+            config-txt =
+              let
+                rendered =
+                  (nixpkgs.lib.nixosSystem {
+                    modules = [
+                      self.nixosModules.default
+                      ./tests/config-txt.nix
+                      {
+                        nixpkgs.hostPlatform = "aarch64-linux";
+                        fileSystems."/" = {
+                          device = "x";
+                          fsType = "ext4";
+                        };
+                        system.stateVersion = "26.05";
+                      }
+                    ];
+                  }).config.system.build.rpiConfigTxt.text;
+              in
+              pkgs.runCommand "config-txt-golden"
+                {
+                  rendered = pkgs.writeText "config.txt" rendered;
+                  golden = ./tests/config-txt.golden;
+                }
+                ''
+                  if ! diff -u "$golden" "$rendered"; then
+                    echo "config.txt rendering changed. If intended, copy $rendered to tests/config-txt.golden." >&2
+                    exit 1
+                  fi
+                  touch $out
+                '';
+
             # The installer must leave RPI_EFI.fd writable (EDK2's FAT driver
             # refuses to write back a read-only file, so settings never
             # persist) and carry the stored NV region over each install. Runs
