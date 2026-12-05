@@ -1,5 +1,8 @@
-# Source pins. RPi5 support lives only in the mjallen18 forks; RPi4 builds from
-# upstream tianocore except edk2-platforms, which comes from the fork's
+# Source pins. RPi5: mjallen18/edk2-platforms rpi5-unified, which is
+# damian5466's Pi 5 port (the ACPI contract his Windows drivers bind to) with
+# our Linux support on top (docs/superpowers/specs/2026-12-05-pi5-unified-
+# firmware-design.md), built with damian's edk2. RPi4 builds from upstream
+# tianocore except edk2-platforms, which comes from the fork's
 # rpi4-armmonitorlib branch (upstream RPi4.dsc lacks an ArmMonitorLib mapping
 # for DXE drivers).
 { fetchFromGitHub }:
@@ -22,23 +25,23 @@ in
 {
   rpi5 = {
     edk2 = fetchFromGitHub {
-      owner = "mjallen18";
+      owner = "damian5466";
       repo = "edk2";
-      rev = "cfd2b921799e4fee1895cd1d433bfbe189538b72";
-      hash = "sha256-/EL/IlRdNCmkrlBvb+Q29fBmcKCf8F0Td2nuUc8gTu8=";
+      rev = "27c25ae159ddd131ae435315e6d59ba9c6e8e049";
+      hash = "sha256-wVfiT8kf7MyWIcMkH6z0rKTw2df9YY37LORQvT6dKac=";
       fetchSubmodules = true;
     };
     edk2-non-osi =
-      gh "mjallen18" "edk2-non-osi" "129c509cda1836b7ae8e65627376b41a092c50fc"
-        "sha256-BmVYeZeJX8/ZHBljFv56anQegeMXo5R2VK6hU9avoBQ=";
+      gh "tianocore" "edk2-non-osi" "7ac12d81e02b323bffdf1ef3c188ea33c2185c91"
+        "sha256-lX+2Ayul8o4fyM2THN0s6kNqSojRAqUtn8fxU/GeY+o=";
     edk2-platforms =
-      gh "mjallen18" "edk2-platforms" "c581cc3e6c8153a2eac673322d5ddac5114cfb40"
-        "sha256-qZQKZxfBCHutBd0z4u7Dg57Bks9pXgLYqKvmFp1sINs=";
+      gh "mjallen18" "edk2-platforms" "3f88ab769fbae64f9f5e87f1ad689a20649ea968"
+        "sha256-58tlDBtTgFV6voqSo4sy1V9QdS0uI/TFOCDv1fa/nP8=";
     # Commit time of the edk2-platforms pin above; bump them together.
     # RpiRtcLib treats it as the earliest valid clock time, and upstream
     # stamps the build time there instead (`date +%s`), which made every
     # build differ.
-    buildEpoch = 1794429495;
+    buildEpoch = 1796450233;
     inherit arm-trusted-firmware;
   };
 

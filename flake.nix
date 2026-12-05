@@ -104,11 +104,22 @@
                   touch $out
                 '';
 
-            # The pinned firmware's ACPI tables keep the Linux device contract
-            # (tests/acpi/current.json).
-            acpi-current = acpiCheck pkgs self.packages.${pkgs.stdenv.hostPlatform.system}.edk2-rpi5 [
-              ./tests/acpi/current.json
+            # The pinned Pi 5 firmware's ACPI tables serve both OSes: the
+            # unified Linux+Windows expectations, and damian's Windows contract
+            # unchanged. (tests/acpi/current.json records the Linux contract of
+            # the firmware before the move; unified.json was derived from it.)
+            acpi-unified = acpiCheck pkgs self.packages.${pkgs.stdenv.hostPlatform.system}.edk2-rpi5 [
+              ./tests/acpi/unified.json
+              ./tests/acpi/damian-baseline.json
             ];
+
+            # The 4 MiB layout the installer's variable-store carry-over needs.
+            firmware-layout = pkgs.runCommand "firmware-layout" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+              python3 ${./tests/layout_check.py} ${
+                self.packages.${pkgs.stdenv.hostPlatform.system}.edk2-rpi5
+              }/RPI_EFI.fd
+              touch $out
+            '';
 
             # config.txt rendering against a stored expectation. After an
             # intended change, regenerate tests/config-txt.golden with the
