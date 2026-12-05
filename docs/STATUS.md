@@ -11,9 +11,9 @@ from nixpkgs `linuxPackages_latest`) unless noted.
 "Verified" is when it was last seen working and on which firmware. The
 current pin is edk2-platforms `d11f413aaa` (branch `rpi5-unified`):
 damian5466's Pi 5 port, whose ACPI contract his Windows drivers bind to,
-with this project's Linux support added on top. **No row has been verified
-on it yet**: every date below is from earlier firmware, built from
-mjallen18's own port. See `docs/superpowers/specs/2026-12-05-pi5-unified-firmware-design.md`.
+with this project's Linux support added on top. Rows whose date carries
+`d11f413aaa` were verified on it; the others come from earlier firmware,
+built from mjallen18's own port. See `docs/superpowers/specs/2026-12-05-pi5-unified-firmware-design.md`.
 
 ## Checking a board
 
@@ -49,31 +49,31 @@ Auto mode picks per OS.
 
 | Feature | Status | How | Verified |
 | --- | --- | --- | --- |
-| Boot via systemd-boot | Works | | 2026-12-05 |
+| Boot via systemd-boot | Works | | 2026-12-05, `d11f413aaa` |
 | Boot via Limine | No | Limine 12.5.2 can't match its boot volume under this firmware and waits for a keypress | 2026-08-05 |
 | UEFI settings persist | Works | Installer keeps `RPI_EFI.fd` writable and carries the variable store over each install | 2026-10-07 |
 | Variables set from Linux (`efibootmgr`, `bootctl`) persist | Untested, probably no | The store seems to be written back only from boot-time events, not runtime calls (unconfirmed) | |
-| RTC | Works | `rtc-efi` through UEFI runtime services; in step with system time | 2026-12-05 |
-| NVMe (PCIe x1 slot) | Works | Gen3 x1 (8.0 GT/s with `pciex1_gen=3`), needs the ECAM setting above | 2026-12-05 |
-| PCIe MSI | No | The MSI controller is devicetree-only; devices use one shared INTx | 2026-12-05 |
-| USB (both RP1 controllers) | Works | Platform xHCI (`xhci-plat-hcd`, in the module's initrd list) | 2026-12-05 |
-| Gigabit Ethernet | Works (`acpi.enable`) | Patched `macb`, 1000 Mb/s; named `end0` by the module | 2026-12-05 |
-| Wi-Fi | Works | `brcmfmac` over SDIO (DDR50). Not re-checked since: the test board blacklists it | 2026-10-07 |
-| Bluetooth | Unclear | 2026-10-07: the controller timed out. On `c581cc3e6c` `hci0` registers through `btsdio`, but nothing has used it | 2026-12-05 |
-| Watchdog | Works | Firmware node `WDT0`, in-kernel `bcm2835_wdt`, armed by systemd. A forced panic reset the board (2026-10-07) | 2026-12-05 |
-| 40-pin header: I2C1 (GPIO2/3) | Works | Firmware node `I2C1`, in-kernel DesignWare driver; an OLED on it worked (2026-10-07) | 2026-12-05 |
-| 40-pin header: GPIO + interrupts | Works (`acpi.enable`) | Patched `pinctrl-rp1` | 2026-12-05 |
+| RTC | Works, with occasional read failures | `rtc-efi` through UEFI runtime services; in step with system time. About 1% of reads fail while `rpi5-cpufreq` changes frequency: both use the VideoCore mailbox without coordinating (33 of 2,458 reads under 9 minutes of load) | 2026-12-05, `d11f413aaa` |
+| NVMe (PCIe x1 slot) | Works | Gen3 x1 (8.0 GT/s with `pciex1_gen=3`), needs the ECAM setting above | 2026-12-05, `d11f413aaa` |
+| PCIe MSI | No | The MSI controller is devicetree-only; devices use one shared INTx | 2026-12-05, `d11f413aaa` |
+| USB (both RP1 controllers) | Works | Platform xHCI (`xhci-plat-hcd`, in the module's initrd list) | 2026-12-05, `d11f413aaa` |
+| Gigabit Ethernet | Works (`acpi.enable`) | Patched `macb`, 1000 Mb/s; named `end0` by the module | 2026-12-05, `d11f413aaa` |
+| Wi-Fi | Probably broken | `brcmfmac` over SDIO. Worked on mjallen18's firmware (2026-10-07). On `d11f413aaa` the SDIO controller times out on commands at boot: the BCM2712 D0 needs an SDIO pin-mux change damian's firmware lacks (one exists in eggfly/rpi-windows-arm64-drivers `uefi/`, BSD-2-Clause-Patent). Not tried with `brcmfmac` loaded: the test board blacklists it | 2026-12-05, `d11f413aaa` |
+| Bluetooth | No | damian's firmware describes Bluetooth as a UART device (`BTU0`/`BTH0`) that Linux has no driver for, so no `hci0` appears. On mjallen18's firmware `hci0` registered through `btsdio`, but nothing used it | 2026-12-05, `d11f413aaa` |
+| Watchdog | Works | Firmware node `WDT0`, in-kernel `bcm2835_wdt`, armed by systemd. A forced panic reset the board (2026-10-07) | 2026-12-05, `d11f413aaa` |
+| 40-pin header: I2C1 (GPIO2/3) | Works | Firmware node `I2C1`, in-kernel DesignWare driver; an OLED on it worked (2026-10-07). I2C0, I2C2 and I2C3 now probe too, so the header bus is `/dev/i2c-1` (was `i2c-0`); the Argon case daemon still starts cleanly | 2026-12-05, `d11f413aaa` |
+| 40-pin header: GPIO + interrupts | Works (`acpi.enable`) | Patched `pinctrl-rp1` | 2026-12-05, `d11f413aaa` |
 | 40-pin header: SPI, UART, PWM, other I2C | No | Not described in the ACPI tables | |
-| CPU frequency scaling | Works (`acpi.enable`) | `rpi5-cpufreq`, 1.5–2.4 GHz in 100 MHz steps, `schedutil`. The firmware doesn't always honour a step: asked for 2.1 GHz once, it set 2.4 | 2026-12-05 |
-| Thermal zone + fan | Works | ACPI thermal zone, four `acpi-fan` levels (50–75 °C active trips) | 2026-12-05 |
+| CPU frequency scaling | Works (`acpi.enable`) | `rpi5-cpufreq`, 1.5–2.4 GHz in 100 MHz steps, `schedutil`. The firmware doesn't always honour a step: asked for 2.1 GHz once, it set 2.4 | 2026-12-05, `d11f413aaa` |
+| Thermal zone + fan | Works | ACPI thermal zone, four `acpi-fan` levels (50–75 °C active trips) | 2026-12-05, `d11f413aaa` |
 | Passive throttling (80 °C trip) | Untested | The four Processor cooling devices are bound to the trip; never seen it fire | 2026-12-05 |
-| Driver modules load at boot | Works (`acpi.enable`) | `macb`, `pinctrl-rp1`, `v3d` and `rpi5-cpufreq` all load from `updates/` during boot | 2026-12-05 |
+| Driver modules load at boot | Works (`acpi.enable`) | `macb`, `pinctrl-rp1`, `v3d` and `rpi5-cpufreq` all load from `updates/` during boot | 2026-12-05, `d11f413aaa` |
 | GPU (V3D, render node) | Works (`acpi.enable`) | Patched `v3d` initialises at boot; Mesa creates OpenGL and GLES contexts on V3D 7.1.10.2. No real workload run yet | 2026-12-05 |
 | Display | Firmware framebuffer only | `simpledrm` console; no KMS | 2026-12-05 |
 | HDMI audio | No | | |
 | Debug UART (`ttyAMA0`) | Works | The only PL011 under ACPI | 2026-10-07 |
 | Secure Boot | Untested | | |
-| ACPI table errors | None | Kernel log is clean apart from the `arch_timer` EL2 virtual-timer warning, which devicetree boots print too | 2026-12-05 |
+| ACPI table errors | None | Kernel log is clean apart from the `arch_timer` EL2 virtual-timer warning, which devicetree boots print too | 2026-12-05, `d11f413aaa` |
 
 Rows dated 2026-12-05 were checked with `rpi-uefi-report` on a board running
 edk2-platforms `c581cc3e6c` (mjallen18's own port, the pin before
