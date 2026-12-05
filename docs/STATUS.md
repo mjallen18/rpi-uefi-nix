@@ -78,8 +78,10 @@ Auto mode picks per OS.
 Rows dated 2026-12-05 were checked with `rpi-uefi-report` on a board running
 edk2-platforms `c581cc3e6c` (mjallen18's own port, the pin before
 `rpi5-unified`), as built by nix-config before the move to this flake. That build has the same code as this flake's except for TF-A, which
-this flake builds without compiler hardening flags (not booted yet), and the
-RTC's earliest-valid-time stamp. Rows dated 2026-10-07 were checked on an
+this flake builds without compiler hardening flags, and the RTC's
+earliest-valid-time stamp. The flake's own build of that firmware (TF-A
+without hardening) then ran the same report with every row passing, on
+2026-12-05. Rows dated 2026-10-07 were checked on an
 earlier `integrate-eotics` build.
 
 ## Raspberry Pi 5, devicetree boot
