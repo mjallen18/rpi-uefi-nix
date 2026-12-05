@@ -9,7 +9,7 @@ from nixpkgs `linuxPackages_latest`) unless noted.
 - **No**: known not to work.
 
 "Verified" is when it was last seen working and on which firmware. The
-current pin is edk2-platforms `3f88ab769f` (branch `rpi5-unified`):
+current pin is edk2-platforms `d11f413aaa` (branch `rpi5-unified`):
 damian5466's Pi 5 port, whose ACPI contract his Windows drivers bind to,
 with this project's Linux support added on top. **No row has been verified
 on it yet**: every date below is from earlier firmware, built from
