@@ -18,6 +18,24 @@
       targetPkgs =
         pkgs: if pkgs.stdenv.hostPlatform.isAarch64 then pkgs else pkgs.pkgsCross.aarch64-multiplatform;
 
+      # Check a firmware image's ACPI tables against expectation files
+      # (tests/acpi/acpi_check.py).
+      acpiTools =
+        pkgs: with pkgs; [
+          python3
+          acpica-tools
+          uefitool
+        ];
+      acpiCheck =
+        pkgs: firmware: expectations:
+        pkgs.runCommand "acpi-check-${firmware.name}" { nativeBuildInputs = acpiTools pkgs; } ''
+          python3 ${./tests/acpi/acpi_check.py} extract ${firmware}/RPI_EFI.fd dsl
+          ${lib.concatMapStringsSep "\n" (
+            e: "python3 ${./tests/acpi/acpi_check.py} check dsl ${e}"
+          ) expectations}
+          touch $out
+        '';
+
       # A minimal Pi 5 configuration, used to check that the module evaluates.
       examplePi5 = nixpkgs.lib.nixosSystem {
         modules = [
@@ -71,6 +89,37 @@
             example-pi5-eval = pkgs.writeText "example-pi5-eval" (
               builtins.unsafeDiscardStringContext examplePi5.config.system.build.toplevel.drvPath
             );
+
+            # The ACPI table checker itself, against an iasl-compiled fixture.
+            acpi-check-unit =
+              pkgs.runCommand "acpi-check-unit"
+                {
+                  nativeBuildInputs = [
+                    pkgs.python3
+                    pkgs.acpica-tools
+                  ];
+                }
+                ''
+                  python3 ${./tests/acpi}/test_acpi_check.py
+                  touch $out
+                '';
+
+            # The pinned Pi 5 firmware's ACPI tables serve both OSes: the
+            # unified Linux+Windows expectations, and damian's Windows contract
+            # unchanged. (tests/acpi/current.json records the Linux contract of
+            # the firmware before the move; unified.json was derived from it.)
+            acpi-unified = acpiCheck pkgs self.packages.${pkgs.stdenv.hostPlatform.system}.edk2-rpi5 [
+              ./tests/acpi/unified.json
+              ./tests/acpi/damian-baseline.json
+            ];
+
+            # The 4 MiB layout the installer's variable-store carry-over needs.
+            firmware-layout = pkgs.runCommand "firmware-layout" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+              python3 ${./tests/layout_check.py} ${
+                self.packages.${pkgs.stdenv.hostPlatform.system}.edk2-rpi5
+              }/RPI_EFI.fd
+              touch $out
+            '';
 
             # config.txt rendering against a stored expectation. After an
             # intended change, regenerate tests/config-txt.golden with the
@@ -165,6 +214,19 @@
               in
               pkgs.linkFarmFromDrvs "acpi-kernel-modules" (import ./kernel-modules pkgs.linuxPackages_latest);
           };
+
+      # nix run .#acpi-check -- {extract <fd> <dir> | check <dir> <json> | dump <dir>}
+      apps = forAllSystems (pkgs: {
+        acpi-check = {
+          type = "app";
+          program = toString (
+            pkgs.writeShellScript "acpi-check" ''
+              export PATH=${lib.makeBinPath (acpiTools pkgs)}:$PATH
+              exec python3 ${./tests/acpi/acpi_check.py} "$@"
+            ''
+          );
+        };
+      });
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt-tree);
     };

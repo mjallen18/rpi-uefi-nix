@@ -9,8 +9,11 @@ from nixpkgs `linuxPackages_latest`) unless noted.
 - **No**: known not to work.
 
 "Verified" is when it was last seen working and on which firmware. The
-current pin is edk2-platforms `c581cc3e6c`. Rows verified on older firmware
-haven't been re-checked on it.
+current pin is edk2-platforms `3f88ab769f` (branch `rpi5-unified`):
+damian5466's Pi 5 port, whose ACPI contract his Windows drivers bind to,
+with this project's Linux support added on top. **No row has been verified
+on it yet**: every date below is from earlier firmware, built from
+mjallen18's own port. See `docs/superpowers/specs/2026-12-05-pi5-unified-firmware-design.md`.
 
 ## Checking a board
 
@@ -56,7 +59,7 @@ Auto mode picks per OS.
 | USB (both RP1 controllers) | Works | Platform xHCI (`xhci-plat-hcd`, in the module's initrd list) | 2026-12-05 |
 | Gigabit Ethernet | Works (`acpi.enable`) | Patched `macb`, 1000 Mb/s; named `end0` by the module | 2026-12-05 |
 | Wi-Fi | Works | `brcmfmac` over SDIO (DDR50). Not re-checked since: the test board blacklists it | 2026-10-07 |
-| Bluetooth | Unclear | 2026-10-07: the controller timed out. On the current pin `hci0` registers through `btsdio`, but nothing has used it | 2026-12-05 |
+| Bluetooth | Unclear | 2026-10-07: the controller timed out. On `c581cc3e6c` `hci0` registers through `btsdio`, but nothing has used it | 2026-12-05 |
 | Watchdog | Works | Firmware node `WDT0`, in-kernel `bcm2835_wdt`, armed by systemd. A forced panic reset the board (2026-10-07) | 2026-12-05 |
 | 40-pin header: I2C1 (GPIO2/3) | Works | Firmware node `I2C1`, in-kernel DesignWare driver; an OLED on it worked (2026-10-07) | 2026-12-05 |
 | 40-pin header: GPIO + interrupts | Works (`acpi.enable`) | Patched `pinctrl-rp1` | 2026-12-05 |
@@ -73,10 +76,12 @@ Auto mode picks per OS.
 | ACPI table errors | None | Kernel log is clean apart from the `arch_timer` EL2 virtual-timer warning, which devicetree boots print too | 2026-12-05 |
 
 Rows dated 2026-12-05 were checked with `rpi-uefi-report` on a board running
-the current pin `c581cc3e6c`, as built by nix-config before the move to this
-flake. That build has the same code as this flake's except for TF-A, which
-this flake builds without compiler hardening flags (not booted yet), and the
-RTC's earliest-valid-time stamp. Rows dated 2026-10-07 were checked on an
+edk2-platforms `c581cc3e6c` (mjallen18's own port, the pin before
+`rpi5-unified`), as built by nix-config before the move to this flake. That build has the same code as this flake's except for TF-A, which
+this flake builds without compiler hardening flags, and the RTC's
+earliest-valid-time stamp. The flake's own build of that firmware (TF-A
+without hardening) then ran the same report with every row passing, on
+2026-12-05. Rows dated 2026-10-07 were checked on an
 earlier `integrate-eotics` build.
 
 ## Raspberry Pi 5, devicetree boot
@@ -91,7 +96,7 @@ bind to.
 
 | OS | Status | Notes |
 | --- | --- | --- |
-| Windows 11 | Untested on the current pin | Needs ECAM "Auto (NXPMX6 / AMAZON GRAVITON)". The 0xA5 bugcheck from duplicate `PRP0001` IDs is fixed in `c581cc3e6c` |
+| Windows 11 | Untested on the current pin | Needs ECAM "Auto (NXPMX6 / AMAZON GRAVITON)". The current pin carries damian5466's ACPI contract, so his Windows drivers (`damian5466/rpi5-windows-drivers`, test-signed: test signing on, Secure Boot off) should bind; the thermal zone is still visible to Windows |
 
 ## Raspberry Pi 4
 

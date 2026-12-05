@@ -1,0 +1,156 @@
+{
+  "devices": {
+    "CPUF": {
+      "compatible": "raspberrypi,bcm2712-cpufreq",
+      "hid": "PRP0001",
+      "sta_uses": "WOSF"
+    },
+    "PAG0": {
+      "hid": "ACPI000C",
+      "sta_uses": "WOSF"
+    },
+    "PM00": {
+      "crs_has": [
+        "0x000000107D200000",
+        "0x0000000000000308"
+      ],
+      "hid": "RPI1013"
+    },
+    "RNG0": {
+      "cid": [
+        "PRP0001"
+      ],
+      "compatible": "brcm,bcm2711-rng200",
+      "hid": "RPI1014"
+    },
+    "RP1B.ETH0": {
+      "cid": [
+        "PRP0001"
+      ],
+      "compatible": "raspberrypi,rp1-gem",
+      "hid": "RPI0001",
+      "properties": {
+        "hclk-frequency": 200000000,
+        "pclk-frequency": 200000000,
+        "phy-mode": "rgmii-id",
+        "tsu-clock-frequency": 50000000
+      }
+    },
+    "RP1B.FN00": {
+      "hid": "PNP0C0B",
+      "methods": [
+        "_FST"
+      ],
+      "sta_uses": "WOSF"
+    },
+    "RP1B.FN01": {
+      "hid": "PNP0C0B",
+      "methods": [
+        "_FST"
+      ],
+      "sta_uses": "WOSF"
+    },
+    "RP1B.FN02": {
+      "hid": "PNP0C0B",
+      "methods": [
+        "_FST"
+      ],
+      "sta_uses": "WOSF"
+    },
+    "RP1B.FN03": {
+      "hid": "PNP0C0B",
+      "methods": [
+        "_FST"
+      ],
+      "sta_uses": "WOSF"
+    },
+    "RP1B.GPI0": {
+      "cid": [
+        "PRP0001"
+      ],
+      "compatible": "raspberrypi,rp1-gpio",
+      "hid": "RPI0002"
+    },
+    "RP1B.I2C0": {
+      "cid": [
+        "RPI0050",
+        "PRP0001"
+      ],
+      "compatible": "snps,designware-i2c",
+      "hid": "RPI0005",
+      "methods": [
+        "SSCN",
+        "FMCN"
+      ]
+    },
+    "RP1B.I2C1": {
+      "cid": [
+        "RPI0050",
+        "PRP0001"
+      ],
+      "compatible": "snps,designware-i2c",
+      "hid": "RPI0005",
+      "methods": [
+        "SSCN",
+        "FMCN"
+      ]
+    },
+    "RP1B.I2C2": {
+      "cid": [
+        "RPI0050",
+        "PRP0001"
+      ],
+      "compatible": "snps,designware-i2c",
+      "hid": "RPI0005",
+      "methods": [
+        "SSCN",
+        "FMCN"
+      ]
+    },
+    "RP1B.I2C3": {
+      "cid": [
+        "RPI0050",
+        "PRP0001"
+      ],
+      "compatible": "snps,designware-i2c",
+      "hid": "RPI0005",
+      "methods": [
+        "SSCN",
+        "FMCN"
+      ]
+    },
+    "TZ00": {
+      "methods": [
+        "_TMP",
+        "_AL0",
+        "_AL1",
+        "_AL2",
+        "_AL3"
+      ]
+    },
+    "V3D0": {
+      "compatible": "brcm,2712-v3d",
+      "hid": "PRP0001",
+      "methods": [
+        "_PS0",
+        "_PS3",
+        "_PSC",
+        "_RST"
+      ],
+      "sta_uses": "WOSF"
+    },
+    "WDT0": {
+      "compatible": "brcm,bcm2835-pm-wdt",
+      "crs_has": [
+        "MI00 = 0x000000107D200000",
+        "LE00 = 0x0308"
+      ],
+      "hid": "PRP0001",
+      "sta_uses": "WOSF"
+    }
+  },
+  "names": {
+    "WOSF": 0
+  },
+  "unique_hid_uid": true
+}
