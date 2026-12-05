@@ -1,0 +1,43 @@
+/* Test fixture for acpi_check.py: one of each thing the checker reads. */
+DefinitionBlock ("", "DSDT", 2, "RPIUEF", "FIXTURE", 1)
+{
+  Name (WOSF, 0)
+
+  Scope (\_SB)
+  {
+    Device (RP1B)
+    {
+      Name (_HID, "ACPI0004")
+      Name (_UID, 0)
+
+      Device (ETH0)
+      {
+        Name (_HID, "RPI0001")
+        Name (_CID, "PRP0001")
+        Name (_UID, 0)
+        Name (_DSD, Package () {
+          ToUUID ("daffd814-6eba-4d8c-8a91-bc9bbf4aa301"),
+          Package () {
+            Package () { "compatible", "raspberrypi,rp1-gem" },
+            Package () { "phy-mode", "rgmii-id" },
+          }
+        })
+      }
+    }
+
+    Device (CPUF)
+    {
+      Name (_HID, "PRP0001")
+      Name (_UID, 5)
+      Method (_STA, 0, NotSerialized)
+      {
+        If (\WOSF) { Return (0) }
+        Return (0xF)
+      }
+    }
+
+    /* Two devices sharing (_HID, _UID), for the uniqueness assertion. */
+    Device (DUP1) { Name (_HID, "RPI1012") Name (_UID, 0) }
+    Device (DUP2) { Name (_HID, "RPI1012") Name (_UID, 0) }
+  }
+}
