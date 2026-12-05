@@ -10,6 +10,8 @@ DefinitionBlock ("", "DSDT", 2, "RPIUEF", "FIXTURE", 1)
       Name (_HID, "ACPI0004")
       Name (_UID, 0)
 
+      Device (DMA0) { Name (_HID, "RPI0004") Name (_UID, 0) }
+
       Device (ETH0)
       {
         Name (_HID, "RPI0001")
@@ -35,6 +37,9 @@ DefinitionBlock ("", "DSDT", 2, "RPIUEF", "FIXTURE", 1)
         Return (0xF)
       }
     }
+
+    /* Same name as RP1B.DMA0: "DMA0" must mean this one, not be ambiguous. */
+    Device (DMA0) { Name (_HID, "RPI1010") Name (_UID, 0) }
 
     /* Two devices sharing (_HID, _UID), for the uniqueness assertion. */
     Device (DUP1) { Name (_HID, "RPI1012") Name (_UID, 0) }

@@ -74,6 +74,11 @@ class AcpiCheckTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("FAIL unique_hid_uid RPI1012/0", r.stdout)
 
+    def test_exact_path_wins_over_suffix(self):
+        r = self.check({"devices": {"DMA0": {"hid": "RPI1010"},
+                                    "RP1B.DMA0": {"hid": "RPI0004"}}})
+        self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_name_value_checked(self):
         r = self.check({"names": {"WOSF": 1}})
         self.assertEqual(r.returncode, 1)

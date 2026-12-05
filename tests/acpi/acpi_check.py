@@ -171,7 +171,9 @@ def finish(capture, dev):
 
 
 def find(devices, key):
-    return [p for p in devices if p == key or p.endswith("." + key)]
+    """Devices whose path is the key (with or without "_SB."), else ends with it."""
+    exact = [p for p in devices if p in (key, "_SB." + key)]
+    return exact or [p for p in devices if p.endswith("." + key)]
 
 
 def check(dsl_dir, expect_path):

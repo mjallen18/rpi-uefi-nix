@@ -1,0 +1,716 @@
+{
+  "devices": {
+    "AONI": {
+      "hid": "RPI102A",
+      "properties": {
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "BORD": {
+      "hid": "RPI1025",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "BTH0": {
+      "hid": "RPI1017",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "BTU0": {
+      "hid": "RPI1016",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "CPU0": {
+      "hid": "ACPI0007"
+    },
+    "CPU1": {
+      "hid": "ACPI0007"
+    },
+    "CPU2": {
+      "hid": "ACPI0007"
+    },
+    "CPU3": {
+      "hid": "ACPI0007"
+    },
+    "DGRF": {
+      "hid": "RPI1040"
+    },
+    "DISP": {
+      "hid": "RPI1001",
+      "properties": {
+        "\\\\_SB.MMU0": 4,
+        "raspberrypi,clocks": "\\\\_SB.FCLK",
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,dma-controller": "\\\\_SB.DMA0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "DMA0": {
+      "hid": "RPI1010"
+    },
+    "FCLK": {
+      "hid": "RPI1030",
+      "properties": {
+        "raspberrypi,firmware": "\\\\_SB.SOCB.MBX0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "FPWR": {
+      "hid": "RPI1032",
+      "properties": {
+        "raspberrypi,firmware": "\\\\_SB.SOCB.MBX0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "FRST": {
+      "hid": "RPI1031",
+      "properties": {
+        "raspberrypi,firmware": "\\\\_SB.SOCB.MBX0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "GIO0": {
+      "hid": "RPI1020",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "GIO1": {
+      "hid": "RPI1020",
+      "properties": {
+        "raspberrypi,bank0-data-access": "acpi-dsm",
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF",
+        "raspberrypi,reserved-output-mask": 8
+      }
+    },
+    "GPU0": {
+      "hid": "RPI1000",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "HEVC": {
+      "hid": "RPI1002",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "I2CA": {
+      "hid": "RPI1018",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "ISP0": {
+      "hid": "RPI1003",
+      "properties": {
+        "\\\\_SB.MMU0": 2,
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,iova-address-bits": 32,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "MMU0": {
+      "hid": "RPI1011",
+      "properties": {
+        "iommu2": "iommu4",
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "NVDR": {
+      "hid": "ACPI0012"
+    },
+    "PCI0": {
+      "cid": [
+        "PNP0A03"
+      ],
+      "hid": "PNP0A08"
+    },
+    "PCI0.RES0": {
+      "cid": [
+        "PNP0C02"
+      ],
+      "hid": "AMZN0001"
+    },
+    "PCI1": {
+      "cid": [
+        "PNP0A03"
+      ],
+      "hid": "PNP0A08"
+    },
+    "PCI1.RES0": {
+      "cid": [
+        "PNP0C02"
+      ],
+      "hid": "AMZN0001"
+    },
+    "PCI2": {
+      "cid": [
+        "PNP0A03"
+      ],
+      "hid": "PNP0A08"
+    },
+    "PCI2.RES0": {
+      "cid": [
+        "PNP0C02"
+      ],
+      "hid": "AMZN0001"
+    },
+    "PCIE": {
+      "hid": "RPI1028",
+      "properties": {
+        "raspberrypi,config-max-bus": "PBMA",
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF",
+        "raspberrypi,root-bridge": "\\\\_SB.PCI1"
+      }
+    },
+    "PERF": {
+      "hid": "RPI1027",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "PM00": {
+      "hid": "RPI1013",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "PWMA": {
+      "hid": "RPI1029",
+      "properties": {
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "PWRB": {
+      "hid": "PNP0C0C"
+    },
+    "RHPX": {
+      "cid": [
+        "MSFT8000"
+      ],
+      "hid": "RPI1050",
+      "properties": {
+        "GPIO-PinCount": 28,
+        "GPIO-SupportedDriveModes": 15,
+        "GPIO-UseDescriptorPinNumbers": 1,
+        "SPI0-MaxClockInHz": 4000000,
+        "SPI0-MinClockInHz": 100000
+      }
+    },
+    "RNG0": {
+      "hid": "RPI1014",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B": {
+      "hid": "ACPI0004",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,dma-address-bits": 36,
+        "raspberrypi,dma-translation": 0,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,peripheral-dma-base": 825707462656,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.ADC0": {
+      "hid": "RPI000B",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.AUD0": {
+      "hid": "RPI000A",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.CLK0": {
+      "hid": "RPI0003",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.DMA0": {
+      "hid": "RPI0004",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.ETH0": {
+      "hid": "RPI0001",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.GPI0": {
+      "hid": "RPI0002",
+      "properties": {
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2C0": {
+      "cid": [
+        "RPI0050"
+      ],
+      "hid": "RPI0005",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2C1": {
+      "cid": [
+        "RPI0050"
+      ],
+      "hid": "RPI0005",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2C2": {
+      "cid": [
+        "RPI0050"
+      ],
+      "hid": "RPI0005",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2C3": {
+      "cid": [
+        "RPI0050"
+      ],
+      "hid": "RPI0005",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2C4": {
+      "hid": "RPI0005",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2C5": {
+      "hid": "RPI0005",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2C6": {
+      "hid": "RPI0005",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2S0": {
+      "hid": "RPI0009",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2S1": {
+      "hid": "RPI0009",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.I2S2": {
+      "hid": "RPI0009",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.IRQ0": {
+      "hid": "RPI0011",
+      "properties": {
+        "raspberrypi,interrupt-count": 61,
+        "raspberrypi,interrupt-mode": "shared-inta",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.MBX1": {
+      "hid": "RPI0010",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.MIP0": {
+      "hid": "RPI000D",
+      "properties": {
+        "\\\\_SB.MMU0": 5,
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,dma-iova-offset": 68719476736,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.MIP1": {
+      "hid": "RPI000D",
+      "properties": {
+        "\\\\_SB.MMU0": 5,
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,dma-iova-offset": 68719476736,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.PIO0": {
+      "hid": "RPI000F",
+      "properties": {
+        "raspberrypi,firmware": "\\\\_SB.RP1B.MBX1",
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.PWM0": {
+      "hid": "RPI0008",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.PWM1": {
+      "hid": "RPI0008",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.RST1": {
+      "hid": "RPI0013",
+      "properties": {
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SDI0": {
+      "hid": "RPI000C",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SDI1": {
+      "hid": "RPI000C",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SPI0": {
+      "cid": [
+        "RPI0060"
+      ],
+      "hid": "RPI0006",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SPI1": {
+      "hid": "RPI0006",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SPI2": {
+      "hid": "RPI0006",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SPI3": {
+      "hid": "RPI0006",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SPI4": {
+      "hid": "RPI0006",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SPI5": {
+      "hid": "RPI0006",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SPI6": {
+      "hid": "RPI0006",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SPI7": {
+      "hid": "RPI0006",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SPI8": {
+      "hid": "RPI0006",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.SRAM": {
+      "hid": "RPI0012",
+      "properties": {
+        "raspberrypi,allocatable-sram-size": 0,
+        "raspberrypi,firmware": "\\\\_SB.RP1B.MBX1",
+        "raspberrypi,firmware-shmem-offset": 65280,
+        "raspberrypi,firmware-shmem-size": 256,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.URT0": {
+      "cid": [
+        "RPI0070"
+      ],
+      "hid": "RPI0007",
+      "properties": {
+        "SerCx-FriendlyName": "UART0",
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.URT1": {
+      "hid": "RPI0007",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.URT2": {
+      "cid": [
+        "RPI0070"
+      ],
+      "hid": "RPI0007",
+      "properties": {
+        "SerCx-FriendlyName": "UART2",
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.URT3": {
+      "cid": [
+        "RPI0070"
+      ],
+      "hid": "RPI0007",
+      "properties": {
+        "SerCx-FriendlyName": "UART3",
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.URT4": {
+      "cid": [
+        "RPI0070"
+      ],
+      "hid": "RPI0007",
+      "properties": {
+        "SerCx-FriendlyName": "UART4",
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.URT5": {
+      "hid": "RPI0007",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.VID0": {
+      "hid": "RPI000E",
+      "properties": {
+        "\\\\_SB.MMU0": 5,
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,dma-iova-offset": 68719476736,
+        "raspberrypi,interrupt-controller": "\\\\_SB.RP1B.IRQ0",
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RP1B.XHC0": {
+      "hid": "PNP0D10"
+    },
+    "RP1B.XHC1": {
+      "hid": "PNP0D10"
+    },
+    "RST0": {
+      "hid": "RPI1021",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "RTC0": {
+      "cid": [
+        "RPI101B"
+      ],
+      "hid": "ACPI000E",
+      "properties": {
+        "raspberrypi,firmware": "\\\\_SB.SOCB.MBX0"
+      }
+    },
+    "SDC0": {
+      "cid": [
+        "80860F16",
+        "VEN_8086&DEV_0F14"
+      ]
+    },
+    "SDC1": {
+      "cid": [
+        "80860F16",
+        "VEN_8086&DEV_0F14"
+      ],
+      "hid": "BRCM5D12"
+    },
+    "SDX0": {
+      "hid": "RPI1023",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "SDX1": {
+      "hid": "RPI1024",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "SOCB": {
+      "hid": "ACPI0004"
+    },
+    "SOCB.MBX0": {
+      "hid": "RPI1012",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "SOCB.URT0": {
+      "hid": "ARMH0011",
+      "properties": {
+        "clock-frequency": 44000000
+      }
+    },
+    "SPIA": {
+      "hid": "RPI1019",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "SYS0": {
+      "hid": "RPI1022",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "THM0": {
+      "hid": "RPI1015",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "TIM0": {
+      "hid": "RPI1026",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    },
+    "USB0": {
+      "hid": "RPI101A",
+      "properties": {
+        "raspberrypi,contract-version": 1,
+        "raspberrypi,platform-description": "\\\\_SB.DGRF"
+      }
+    }
+  },
+  "unique_hid_uid": true
+}
