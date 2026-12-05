@@ -39,7 +39,11 @@
     },
     "RP1B.I2C1": {
       "compatible": "snps,designware-i2c",
-      "hid": "PRP0001"
+      "hid": "PRP0001",
+      "methods": [
+        "SSCN",
+        "FMCN"
+      ]
     },
     "V3D0": {
       "compatible": "brcm,2712-v3d",

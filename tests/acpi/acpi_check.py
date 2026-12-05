@@ -11,7 +11,8 @@ Expectations (every field optional; device keys are scope-path suffixes):
     "devices": { "RP1B.ETH0": { "hid": "RPI0001", "cid": ["PRP0001"],
                                 "compatible": "raspberrypi,rp1-gem",
                                 "properties": { "phy-mode": "rgmii-id" },
-                                "sta_uses": "WOSF", "absent": false } },
+                                "methods": ["SSCN"], "sta_uses": "WOSF",
+                                "absent": false } },
     "unique_hid_uid": true }
 
 Needs `uefiextract` (extract only) and `iasl` on PATH.
@@ -118,6 +119,9 @@ def parse_text(text, devices, names):
                     devices.setdefault(".".join(comps), {})
             else:
                 pending = ("Method", path())
+                dev = devices.get(".".join(path()))
+                if dev is not None:
+                    dev.setdefault("methods", []).append(raw)
                 if raw == "_STA" and stack:
                     capture = ["sta", len(stack), [line]]
         n = NAME.match(line)
@@ -211,6 +215,8 @@ def check(dsl_dir, expect_path):
         for prop, value in want.get("properties", {}).items():
             got = dev.get("properties", {}).get(prop)
             report(got == value, f"{key} property {prop}", f"expected {value!r}, got {got!r}")
+        for method in want.get("methods", []):
+            report(method in dev.get("methods", []), f"{key} method {method}", "not defined")
         if "sta_uses" in want:
             report(want["sta_uses"] in dev.get("sta", ""), f"{key} sta_uses {want['sta_uses']}",
                    "no _STA referencing it")

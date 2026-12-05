@@ -79,6 +79,12 @@ class AcpiCheckTest(unittest.TestCase):
                                     "RP1B.DMA0": {"hid": "RPI0004"}}})
         self.assertEqual(r.returncode, 0, r.stdout)
 
+    def test_methods_checked(self):
+        self.assertEqual(self.check({"devices": {"CPUF": {"methods": ["_STA"]}}}).returncode, 0)
+        r = self.check({"devices": {"CPUF": {"methods": ["SSCN"]}}})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAIL CPUF method SSCN", r.stdout)
+
     def test_name_value_checked(self):
         r = self.check({"names": {"WOSF": 1}})
         self.assertEqual(r.returncode, 1)
