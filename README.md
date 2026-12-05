@@ -9,6 +9,8 @@ source, plus a NixOS module that boots a Pi through it with systemd-boot.
 - **Pi 4**: upstream tianocore, with edk2-platforms from the fork's
   `rpi4-armmonitorlib` branch.
 
+What works and what doesn't, per board and boot mode: [docs/STATUS.md](docs/STATUS.md).
+
 ## Packages
 
 | Output | What |
@@ -16,6 +18,7 @@ source, plus a NixOS module that boots a Pi through it with systemd-boot.
 | `edk2-rpi5` (`default`) | `RPI_EFI.fd` for the Pi 5 |
 | `edk2-rpi4` | `RPI_EFI.fd` for the Pi 4 |
 | `raspberrypi-firmware` | VideoCore boot files, DTBs and overlays |
+| `rpi-uefi-report` | Checks a running board against docs/STATUS.md (installed by the module) |
 
 They're available for `aarch64-linux` (native) and `x86_64-linux`
 (cross-compiled, about 2 minutes each):
@@ -128,6 +131,9 @@ For a **devicetree** boot instead, leave `acpi.enable` off, set
 
 - `example-pi5-eval` (every system) evaluates `nixosConfigurations.example-pi5`,
   a minimal Pi 5 ACPI configuration.
+- `report-smoke` (every system) runs `rpi-uefi-report` in the build sandbox,
+  where none of the hardware exists: every check must still print a row
+  without shell errors.
 - `install-firmware-nv` (every system) runs the real installer against fake
   images: fresh install, NV-region carry-over, `.prev` handling, and refusal
   to splice a size-mismatched or header-less file.

@@ -8,4 +8,6 @@ lib.makeScope newScope (self: {
   edk2-rpi5 = self.callPackage ./edk2-rpi.nix { model = "5"; };
 
   raspberrypi-firmware = self.callPackage ./raspberrypi-firmware.nix { };
+
+  rpi-uefi-report = self.callPackage ./rpi-uefi-report.nix { };
 })

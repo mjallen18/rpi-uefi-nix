@@ -202,6 +202,13 @@ in
           "usb-storage"
         ];
 
+        environment.systemPackages = [
+          (rpiPkgs.rpi-uefi-report.override {
+            inherit (cfg) firmwarePath;
+            image = cfg.package;
+          })
+        ];
+
         system.build = {
           rpiFirmwareInstaller = installFirmware;
           rpiConfigTxt = configTxt;

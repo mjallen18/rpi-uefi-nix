@@ -32,7 +32,7 @@ jobs:
       - name: nix flake check
         run: nix flake check -L --keep-going
       - name: Build firmware
-        run: nix build -L --keep-going .#edk2-rpi4 .#edk2-rpi5
+        run: nix build -L --keep-going .#edk2-rpi4 .#edk2-rpi5 .#rpi-uefi-report
       # Builds a second time and fails unless the output is bit-identical, so
       # a firmware image can be compared byte for byte with the one a board
       # already runs.

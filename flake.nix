@@ -51,6 +51,8 @@
         in
         {
           inherit (set) edk2-rpi4 edk2-rpi5 raspberrypi-firmware;
+          # Runs on the Pi, so it is aarch64 even in the x86_64 set.
+          inherit (set) rpi-uefi-report;
           default = set.edk2-rpi5;
         }
       );
@@ -108,6 +110,21 @@
             # refuses to write back a read-only file, so settings never
             # persist) and carry the stored NV region over each install. Runs
             # the real script against fake images.
+            # The report on a machine with none of the Pi hardware (the build
+            # sandbox): every check must degrade to a row, not end the run or
+            # print shell errors.
+            report-smoke =
+              let
+                report = (pkgs.callPackage ./pkgs { }).rpi-uefi-report;
+              in
+              pkgs.runCommand "rpi-uefi-report-smoke" { } ''
+                ${report}/bin/rpi-uefi-report /nonexistent >out 2>err || true
+                cat out
+                if [ -s err ]; then echo "stderr:"; cat err; exit 1; fi
+                grep -q ' failed$' out
+                touch $out
+              '';
+
             install-firmware-nv =
               let
                 test = ./tests/install-firmware-nv.sh;
