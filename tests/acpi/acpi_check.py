@@ -11,7 +11,8 @@ Expectations (every field optional; device keys are scope-path suffixes):
     "devices": { "RP1B.ETH0": { "hid": "RPI0001", "cid": ["PRP0001"],
                                 "compatible": "raspberrypi,rp1-gem",
                                 "properties": { "phy-mode": "rgmii-id" },
-                                "methods": ["SSCN"], "sta_uses": "WOSF",
+                                "methods": ["SSCN"], "crs_has": ["0x0308"],
+                                "sta_uses": "WOSF",
                                 "absent": false } },
     "unique_hid_uid": true }
 
@@ -122,8 +123,8 @@ def parse_text(text, devices, names):
                 dev = devices.get(".".join(path()))
                 if dev is not None:
                     dev.setdefault("methods", []).append(raw)
-                if raw == "_STA" and stack:
-                    capture = ["sta", len(stack), [line]]
+                if raw in ("_STA", "_CRS") and stack:
+                    capture = [raw[1:].lower(), len(stack), [line]]
         n = NAME.match(line)
         if n and not in_method():
             key, rest = n.groups()
@@ -138,6 +139,8 @@ def parse_text(text, devices, names):
                     dev["cid"] = [scalar(rest)]
             elif key == "_DSD" and dev is not None:
                 capture = ["dsd", len(stack), [line]]
+            elif key == "_CRS" and dev is not None:
+                capture = ["crs", len(stack), [line]]
             elif not rest.lstrip().startswith(("Package", "Buffer", "ResourceTemplate")):
                 names[full] = scalar(rest)
         for ch in line:
@@ -158,8 +161,8 @@ def finish(capture, dev):
         return
     what, _depth, lines = capture
     body = "\n".join(lines)
-    if what == "sta":
-        dev["sta"] = body
+    if what in ("sta", "crs"):
+        dev[what] = body
     elif what == "cid":
         dev["cid"] = [scalar(s) for s in re.findall(r'(EisaId\s*\(\s*"[^"]*"\s*\)|"[^"]*")', body)]
     elif what == "dsd":
@@ -217,6 +220,8 @@ def check(dsl_dir, expect_path):
             report(got == value, f"{key} property {prop}", f"expected {value!r}, got {got!r}")
         for method in want.get("methods", []):
             report(method in dev.get("methods", []), f"{key} method {method}", "not defined")
+        for text in want.get("crs_has", []):
+            report(text in dev.get("crs", ""), f"{key} crs has {text}", "not in _CRS")
         if "sta_uses" in want:
             report(want["sta_uses"] in dev.get("sta", ""), f"{key} sta_uses {want['sta_uses']}",
                    "no _STA referencing it")

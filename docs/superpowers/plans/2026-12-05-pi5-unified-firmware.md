@@ -172,4 +172,9 @@
 - [ ] **Step 1:** Before flashing: `rpi-uefi-report` over SSH on the current firmware as the baseline (saved to `/tmp/report-before.txt`).
 - [ ] **Step 2:** User deploys pi5 with the bumped lock while at the board. If it does not boot: rename `RPI_EFI.fd.prev` back on the firmware partition from another machine.
 - [ ] **Step 3:** `rpi-uefi-report` again: same PASS rows as the baseline. Also check: `cat /sys/firmware/acpi/tables/DSDT` decompiles with `WOSF = 0` (Review Focus 2); after 60 minutes of uptime, cpufreq and RTC rows still PASS (Review Focus 3); `dmesg | grep -i designware` shows I2C0–3 probing without errors (Review Focus 4); setup-menu ECAM mode unchanged (Review Focus 1).
+- [ ] **Step 3b (from the final review):**
+  - Mailbox race (Review Focus 3): for 10 minutes, loop `sudo hwclock -r` while cycling `scaling_setspeed` between 1.5 and 2.4 GHz under the `userspace` governor. Expect no `hwclock` errors and no `rpi5-cpufreq` "cannot" lines in `dmesg`. rtc-efi and rpi5-cpufreq both drive the VideoCore mailbox without coordination (pre-existing).
+  - Watchdog: `grep -i -A2 '107d200000' /proc/iomem` shows PM00 and WDT0 as one range, and `/dev/watchdog0` exists.
+  - RTCs: `ls /sys/class/rtc` — rtc0 is rtc-efi; a second RTC from damian's `RTC0` (ACPI000E, `acpi_tad`) is expected and its reads fail under Linux.
+  - I2C: `dmesg | grep -i i2c` — four DesignWare adapters, plus one expected "Invalid 7-bit I2C address 0xffff" from damian's `RHPX` header proxy; note the header bus's new `/dev/i2c-N` number.
 - [ ] **Step 4:** Update `docs/STATUS.md` rows with the date and new `bios_version`; open the nix-config PR for the lock bump.

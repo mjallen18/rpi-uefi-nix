@@ -6,7 +6,15 @@
       "sta_uses": "WOSF"
     },
     "PAG0": {
-      "hid": "ACPI000C"
+      "hid": "ACPI000C",
+      "sta_uses": "WOSF"
+    },
+    "PM00": {
+      "crs_has": [
+        "0x000000107D200000",
+        "0x0000000000000308"
+      ],
+      "hid": "RPI1013"
     },
     "RNG0": {
       "cid": [
@@ -133,6 +141,10 @@
     },
     "WDT0": {
       "compatible": "brcm,bcm2835-pm-wdt",
+      "crs_has": [
+        "MI00 = 0x000000107D200000",
+        "LE00 = 0x0308"
+      ],
       "hid": "PRP0001",
       "sta_uses": "WOSF"
     }

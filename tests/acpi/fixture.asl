@@ -31,6 +31,9 @@ DefinitionBlock ("", "DSDT", 2, "RPIUEF", "FIXTURE", 1)
     {
       Name (_HID, "PRP0001")
       Name (_UID, 5)
+      Name (_CRS, ResourceTemplate () {
+        Memory32Fixed (ReadWrite, 0x7D200000, 0x00000308)
+      })
       Method (_STA, 0, NotSerialized)
       {
         If (\WOSF) { Return (0) }

@@ -51,6 +51,11 @@ Why:
 
 ## Out of scope (later plans)
 
+- Hiding the thermal zone `TZ00` from Windows. An ACPI `ThermalZone` has no
+  `_STA`, so it stays visible (its fan trips return empty lists under
+  `WOSF`). The clean fix is to move every Linux-only object into its own
+  SSDT and drop that table from the XSDT at ExitBootServices when Windows
+  boots; it belongs in the Windows bring-up plan, where it can be tested.
 - Installing Windows (needs this firmware first).
 - Header UART/SPI/other-I2C selection in the setup menu; Bluetooth for Linux.
 - Display/HDMI audio for Linux.

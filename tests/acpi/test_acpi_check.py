@@ -85,6 +85,12 @@ class AcpiCheckTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("FAIL CPUF method SSCN", r.stdout)
 
+    def test_crs_contents_checked(self):
+        self.assertEqual(self.check({"devices": {"CPUF": {"crs_has": ["0x00000308"]}}}).returncode, 0)
+        r = self.check({"devices": {"CPUF": {"crs_has": ["0x00000604"]}}})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAIL CPUF crs has 0x00000604", r.stdout)
+
     def test_name_value_checked(self):
         r = self.check({"names": {"WOSF": 1}})
         self.assertEqual(r.returncode, 1)
