@@ -247,6 +247,29 @@
               pkgs.linkFarmFromDrvs "acpi-kernel-modules" (import ./kernel-modules pkgs.linuxPackages_latest);
           };
 
+      # The environment dev/kernel-check.sh builds the rpi5-acpi kernel series
+      # in: an arm64 toolchain (cross on x86_64), sparse, and the kernel's
+      # build dependencies.
+      devShells = forAllSystems (pkgs: {
+        kernel = pkgs.mkShell {
+          packages = with pkgs; [
+            (targetPkgs pkgs).stdenv.cc
+            sparse
+            gnumake
+            flex
+            bison
+            bc
+            perl
+            python3
+            openssl
+            elfutils
+            pkg-config
+            ncurses
+          ];
+          CROSS_COMPILE = (targetPkgs pkgs).stdenv.cc.targetPrefix;
+        };
+      });
+
       # nix run .#acpi-check -- {extract <fd> <dir> | check <dir> <json> | dump <dir>}
       apps = forAllSystems (pkgs: {
         acpi-check = {
