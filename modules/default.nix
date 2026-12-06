@@ -154,8 +154,10 @@ in
       enable = lib.mkEnableOption ''
         booting the Pi 5 with the firmware's ACPI tables instead of a
         devicetree. Adds out-of-tree ACPI-capable builds of macb (RP1
-        Ethernet), pinctrl-rp1 (GPIO), v3d (GPU render node) and a mailbox
-        cpufreq driver. Needs a mainline kernel these patches apply to
+        Ethernet), pinctrl-rp1 (GPIO) and v3d (GPU render node), the
+        VideoCore mailbox driver that serves the RTC and its cpufreq client,
+        and one small built-in ACPI patch (so the kernel is rebuilt). Needs a
+        mainline kernel these patches apply to
       '';
 
       renameEthernet = lib.mkOption {
@@ -237,11 +239,22 @@ in
 
         boot.extraModulePackages = import ../kernel-modules kernelPackages;
 
+        # Built-in half of the rpi5-acpi series: the RTC (RTC0) waits for the
+        # mailbox driver that serves its operation region, so the kernel can
+        # set the system clock from it at boot.
+        boot.kernelPatches = map (patch: {
+          name = lib.removeSuffix ".patch" (baseNameOf patch);
+          inherit patch;
+        }) (lib.filesystem.listFilesRecursive ../kernel-modules/acpi-scan);
+
         boot.initrd.availableKernelModules = [
           "nvme"
           "uas"
           # RP1 USB enumerates as a platform xHCI under ACPI.
           "xhci-plat-hcd"
+          # The RTC, early enough to set the clock during boot.
+          "raspberrypi-acpi"
+          "acpi_tad"
         ];
 
         # The modules build against kernel.dev, which nothing else in the

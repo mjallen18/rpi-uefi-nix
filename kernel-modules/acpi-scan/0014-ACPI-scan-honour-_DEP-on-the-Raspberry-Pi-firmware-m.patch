@@ -1,0 +1,39 @@
+From 8aaaee016067c233a81203000991edcfe75883e8 Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Sun, 6 Dec 2026 01:59:10 -0600
+Subject: [PATCH 14/15] ACPI: scan: honour _DEP on the Raspberry Pi firmware
+ mailbox
+
+On a Raspberry Pi 5 with ACPI firmware the real-time clock is an ACPI
+Time and Alarm Device (ACPI000E) whose _GRT and _SRT go through an
+operation region that the firmware mailbox driver (RPI1012) serves.
+The TAD lists the mailbox in _DEP, but the kernel enumerates it right
+away, so acpi-tad registers the RTC before the region is served. Its
+first read fails, and with it the RTC core's boot-time setting of the
+system clock (CONFIG_RTC_HCTOSYS).
+
+Honour _DEP on RPI1012. The mailbox driver clears the dependency once
+it owns the mailbox and serves the region; if it never does, there is
+no working RTC to register anyway.
+
+Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
+---
+ drivers/acpi/scan.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/acpi/scan.c b/drivers/acpi/scan.c
+index ba2f03854..0dfd99f34 100644
+--- a/drivers/acpi/scan.c
++++ b/drivers/acpi/scan.c
+@@ -932,6 +932,7 @@ static const char * const acpi_honor_dep_ids[] = {
+ 	"INTC10E0", /* CVS (ARL) driver must be loaded to allow camera streaming */
+ 	"INTC10E1", /* CVS (PTL) driver must be loaded to allow camera streaming */
+ 	"INTC10FA", /* CVS (NVL) driver must be loaded to allow camera streaming */
++	"RPI1012", /* Raspberry Pi firmware mailbox: serves the RTC operation region */
+ 	"RSCV0001", /* RISC-V PLIC */
+ 	"RSCV0002", /* RISC-V APLIC */
+ 	"RSCV0005", /* RISC-V SBI MPXY MBOX */
+-- 
+2.56.1
+
