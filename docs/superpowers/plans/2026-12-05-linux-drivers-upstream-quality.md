@@ -111,6 +111,8 @@
 
 **Precondition (Review Focus 5):** pi5 has run the Task 7 modules for at least a week, and `ls /boot/loader/entries` shows no generation older than that deploy (older ones garbage-collected).
 
+**Mechanical gate (final review I-6):** the old macb patch fails probe ("failed to get pclk") once the properties are gone, and the firmware is shared by every boot entry, so a single older generation boots without Ethernet. Before Step 2, on pi5: for every boot entry's system closure, its `updates/` `macb.ko` must not contain the old patch's `pclk-frequency` string (`strings <macb.ko> | grep -c pclk-frequency` → 0). Any entry that fails: stop and garbage-collect it first.
+
 - [ ] **Step 1: Write the failing test.** `acpi_check.py` gains `"properties_absent": [names]` (each must not appear in the device's `_DSD`); unit test `test_properties_absent_checked` on the fixture (`RP1B.ETH0` with `["phy-mode"]` → exit 1, `"FAIL RP1B.ETH0 property phy-mode absent"`; with `["pclk-frequency"]` → exit 0). Then `tests/acpi/unified.json` ETH0: drop the three from `properties`, add them to `properties_absent`. Run `dev/check-unified.sh`. Expected: FAIL on the three (firmware still has them).
 - [ ] **Step 2:** Firmware commit on `rpi5-unified` removing `pclk-frequency`, `hclk-frequency`, `tsu-clock-frequency` from ETH0's `_DSD`; edk2 `BaseTools/Scripts/PatchCheck.py` clean after the user's sign-off. `dev/check-unified.sh`: PASS.
 - [ ] **Step 3:** Pin, deploy, report 0 failed (same flow as the unified-firmware plan's Tasks 9–10).
