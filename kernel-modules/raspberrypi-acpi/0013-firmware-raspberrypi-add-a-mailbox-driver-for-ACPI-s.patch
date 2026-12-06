@@ -1,0 +1,942 @@
+From becb3925c33daadbb6493b4dbd35a193f349f20b Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Sun, 6 Dec 2026 01:16:29 -0600
+Subject: [PATCH 13/15] firmware: raspberrypi: add a mailbox driver for ACPI
+ systems
+
+A Raspberry Pi 5 booted with ACPI firmware describes the VideoCore's
+property mailbox as RPI1012. The UEFI runtime services start out owning
+it: GetTime and SetTime read the PMIC's real-time clock through it. Any
+other agent on the mailbox races them, and the two corrupt each other's
+transactions; with a cpufreq driver changing the ARM clock about once a
+second, roughly one RTC read in a hundred fails.
+
+The firmware defines a one-way handoff for this in a _DSM
+(a95b0d30-818e-4a96-a47b-726d07230502): a native driver checks the
+contract (function 3: the RTC region's address space and size, and the
+window through which the VideoCore sees memory), prepares to serve the
+RTC, then requests ownership (function 2). Afterwards UEFI refuses
+mailbox calls, so this driver becomes the only way to the firmware.
+
+The ACPI Time and Alarm Device (ACPI000E) reaches the RTC through
+operation region space 0x80 on the mailbox device: a command DWORD,
+a status DWORD and the 16-byte ACPI real-time buffer. Serving that
+region lets acpi-tad provide the RTC without changes. Other firmware
+clients bind to auxiliary devices this driver creates (cpufreq first)
+and use rpi_acpi_fw_property(), the counterpart of
+rpi_firmware_property().
+
+The existing raspberrypi firmware driver can't take this role: it, the
+bcm2835 mailbox controller and their clients find each other through
+devicetree nodes, which an ACPI system doesn't have.
+
+If the firmware refuses the handoff, the driver stays bound and the
+region reports failure, so RTC reads fail instead of hanging; it never
+falls back to touching the mailbox without ownership.
+
+Assisted-by: Claude
+---
+ MAINTAINERS                              |   7 +
+ drivers/firmware/Kconfig                 |  28 ++
+ drivers/firmware/Makefile                |   1 +
+ drivers/firmware/raspberrypi-acpi-test.c | 215 +++++++++
+ drivers/firmware/raspberrypi-acpi.c      | 571 +++++++++++++++++++++++
+ include/soc/bcm2835/raspberrypi-acpi.h   |  17 +
+ 6 files changed, 839 insertions(+)
+ create mode 100644 drivers/firmware/raspberrypi-acpi-test.c
+ create mode 100644 drivers/firmware/raspberrypi-acpi.c
+ create mode 100644 include/soc/bcm2835/raspberrypi-acpi.h
+
+diff --git a/MAINTAINERS b/MAINTAINERS
+index 782389bd5..b40d26804 100644
+--- a/MAINTAINERS
++++ b/MAINTAINERS
+@@ -22809,6 +22809,13 @@ L:	linux-edac@vger.kernel.org
+ S:	Maintained
+ F:	drivers/ras/amd/fmpm.c
+ 
++RASPBERRY PI ACPI FIRMWARE MAILBOX DRIVER
++M:	Matt Jallen <jalle008@proton.me>
++L:	linux-acpi@vger.kernel.org
++S:	Maintained
++F:	drivers/firmware/raspberrypi-acpi*
++F:	include/soc/bcm2835/raspberrypi-acpi.h
++
+ RASPBERRY PI PISP BACK END
+ M:	Jacopo Mondi <jacopo.mondi@ideasonboard.com>
+ R:	Raspberry Pi Kernel Maintenance <kernel-list@raspberrypi.com>
+diff --git a/drivers/firmware/Kconfig b/drivers/firmware/Kconfig
+index b7cc11e4f..9e8067544 100644
+--- a/drivers/firmware/Kconfig
++++ b/drivers/firmware/Kconfig
+@@ -143,6 +143,34 @@ config RASPBERRYPI_FIRMWARE
+ 	  This option enables support for communicating with the firmware on the
+ 	  Raspberry Pi.
+ 
++config RASPBERRYPI_FIRMWARE_ACPI
++	tristate "Raspberry Pi firmware mailbox on ACPI systems"
++	depends on ACPI && (ARCH_BCM2835 || COMPILE_TEST)
++	depends on ARM64 || COMPILE_TEST
++	depends on CONTIG_ALLOC
++	select AUXILIARY_BUS
++	select RTC_LIB
++	help
++	  Drives the VideoCore firmware's property mailbox on a Raspberry Pi 5
++	  booted with ACPI firmware (device RPI1012). It takes the mailbox over
++	  from the UEFI runtime services, serves the RTC's operation region to
++	  the ACPI Time and Alarm Device, and offers property calls to client
++	  drivers such as cpufreq.
++
++	  To compile this driver as a module, choose M here: the module will
++	  be called raspberrypi-acpi.
++
++config RASPBERRYPI_FIRMWARE_ACPI_KUNIT_TEST
++	bool "KUnit tests for the Raspberry Pi ACPI firmware mailbox" if !KUNIT_ALL_TESTS
++	depends on RASPBERRYPI_FIRMWARE_ACPI && KUNIT
++	default KUNIT_ALL_TESTS
++	help
++	  Unit tests for the driver's conversions between the ACPI real-time
++	  buffer and the firmware's RTC seconds, its parsing of the mailbox
++	  contract returned by _DSM, and its VideoCore bus addresses.
++
++	  If unsure, say N.
++
+ config FW_CFG_SYSFS
+ 	tristate "QEMU fw_cfg device support in sysfs"
+ 	depends on SYSFS && (ARM || ARM64 || LOONGARCH || PARISC || PPC_PMAC || RISCV || SPARC || X86)
+diff --git a/drivers/firmware/Makefile b/drivers/firmware/Makefile
+index be46f1e1d..9386105d0 100644
+--- a/drivers/firmware/Makefile
++++ b/drivers/firmware/Makefile
+@@ -16,6 +16,7 @@ obj-$(CONFIG_ISCSI_IBFT)	+= iscsi_ibft.o
+ obj-$(CONFIG_FIRMWARE_MEMMAP)	+= memmap.o
+ obj-$(CONFIG_MTK_ADSP_IPC)	+= mtk-adsp-ipc.o
+ obj-$(CONFIG_RASPBERRYPI_FIRMWARE) += raspberrypi.o
++obj-$(CONFIG_RASPBERRYPI_FIRMWARE_ACPI) += raspberrypi-acpi.o
+ obj-$(CONFIG_FW_CFG_SYSFS)	+= qemu_fw_cfg.o
+ obj-$(CONFIG_SYSFB)		+= sysfb.o
+ obj-$(CONFIG_SYSFB_SIMPLEFB)	+= sysfb_simplefb.o
+diff --git a/drivers/firmware/raspberrypi-acpi-test.c b/drivers/firmware/raspberrypi-acpi-test.c
+new file mode 100644
+index 000000000..8a9ae46c8
+--- /dev/null
++++ b/drivers/firmware/raspberrypi-acpi-test.c
+@@ -0,0 +1,215 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * KUnit tests for the Raspberry Pi firmware mailbox driver's conversions:
++ * the ACPI real-time buffer, the _DSM contract package and the VideoCore
++ * bus address. Included by raspberrypi-acpi.c to reach its static helpers.
++ */
++
++#include <kunit/test.h>
++
++static const struct rpi_acpi_rt rt_epoch = {
++	.year = 1970, .month = 1, .day = 1,
++};
++
++static const struct rpi_acpi_rt rt_u32_max = {
++	.year = 2106, .month = 2, .day = 7, .hour = 6, .minute = 28, .second = 15,
++};
++
++static const struct rpi_acpi_rt rt_2024 = {
++	.year = 2024, .month = 12, .day = 6, .hour = 16,
++};
++
++static void expect_rt(struct kunit *test, const struct rpi_acpi_rt *want,
++		      u32 secs)
++{
++	struct rpi_acpi_rt rt;
++
++	memset(&rt, 0xa5, sizeof(rt));
++	rpi_acpi_secs_to_rt(secs, &rt);
++	KUNIT_EXPECT_EQ(test, rt.year, want->year);
++	KUNIT_EXPECT_EQ(test, rt.month, want->month);
++	KUNIT_EXPECT_EQ(test, rt.day, want->day);
++	KUNIT_EXPECT_EQ(test, rt.hour, want->hour);
++	KUNIT_EXPECT_EQ(test, rt.minute, want->minute);
++	KUNIT_EXPECT_EQ(test, rt.second, want->second);
++	KUNIT_EXPECT_EQ(test, rt.valid, 1);
++	KUNIT_EXPECT_EQ(test, rt.msec, 0);
++	KUNIT_EXPECT_EQ(test, rt.tz, RPI_ACPI_TZ_UNSPECIFIED);
++	KUNIT_EXPECT_EQ(test, rt.daylight, 0);
++}
++
++static void expect_secs(struct kunit *test, const struct rpi_acpi_rt *rt,
++			u32 want)
++{
++	u32 secs = 0;
++
++	KUNIT_EXPECT_EQ(test, rpi_acpi_rt_to_secs(rt, &secs), 0);
++	KUNIT_EXPECT_EQ(test, secs, want);
++}
++
++static void rt_roundtrip(struct kunit *test)
++{
++	expect_rt(test, &rt_epoch, 0);
++	expect_rt(test, &rt_u32_max, U32_MAX);
++	expect_rt(test, &rt_2024, 1733500800);
++
++	expect_secs(test, &rt_epoch, 0);
++	expect_secs(test, &rt_u32_max, U32_MAX);
++	expect_secs(test, &rt_2024, 1733500800);
++}
++
++static void expect_rejected(struct kunit *test, const struct rpi_acpi_rt *rt,
++			    int err)
++{
++	u32 secs = 42;
++
++	KUNIT_EXPECT_EQ(test, rpi_acpi_rt_to_secs(rt, &secs), err);
++	KUNIT_EXPECT_EQ(test, secs, 42);
++}
++
++static void rt_rejects(struct kunit *test)
++{
++	struct rpi_acpi_rt rt;
++
++	rt = rt_2024;
++	rt.month = 13;
++	expect_rejected(test, &rt, -EINVAL);
++
++	rt = (struct rpi_acpi_rt){ .year = 2025, .month = 2, .day = 29 };
++	expect_rejected(test, &rt, -EINVAL);
++
++	rt = rt_2024;
++	rt.hour = 24;
++	expect_rejected(test, &rt, -EINVAL);
++
++	rt = (struct rpi_acpi_rt){ .year = 1969, .month = 12, .day = 31,
++				   .hour = 23, .minute = 59, .second = 59 };
++	expect_rejected(test, &rt, -ERANGE);
++
++	rt = rt_u32_max;
++	rt.second = 16;
++	expect_rejected(test, &rt, -ERANGE);
++}
++
++static void rt_ignores_zone(struct kunit *test)
++{
++	struct rpi_acpi_rt rt = rt_2024;
++
++	rt.tz = 60;
++	rt.daylight = 1;
++	expect_secs(test, &rt, 1733500800);
++}
++
++/* A package of integers, as _DSM function 3 returns it. */
++struct contract {
++	union acpi_object pkg;
++	union acpi_object el[6];
++};
++
++static void contract_init(struct contract *c, const u64 *vals, int n)
++{
++	int i;
++
++	for (i = 0; i < n; i++) {
++		c->el[i].type = ACPI_TYPE_INTEGER;
++		c->el[i].integer.value = vals[i];
++	}
++	c->pkg.type = ACPI_TYPE_PACKAGE;
++	c->pkg.package.count = n;
++	c->pkg.package.elements = c->el;
++}
++
++static const u64 contract_v1[] = { 1, 0x80, 24, 0, 0xc0000000, 0x40000000 };
++
++static void contract_ok(struct kunit *test)
++{
++	struct rpi_acpi_window w = { };
++	struct contract c;
++
++	contract_init(&c, contract_v1, 6);
++	KUNIT_ASSERT_EQ(test, rpi_acpi_parse_contract(&c.pkg, &w), 0);
++	KUNIT_EXPECT_EQ(test, w.cpu_base, 0);
++	KUNIT_EXPECT_EQ(test, w.vc_base, 0xc0000000);
++	KUNIT_EXPECT_EQ(test, w.size, 0x40000000);
++}
++
++static void expect_contract_rejected(struct kunit *test, int index, u64 value)
++{
++	struct rpi_acpi_window w = { };
++	u64 vals[6];
++	struct contract c;
++
++	memcpy(vals, contract_v1, sizeof(vals));
++	vals[index] = value;
++	contract_init(&c, vals, 6);
++	KUNIT_EXPECT_EQ_MSG(test, rpi_acpi_parse_contract(&c.pkg, &w), -EINVAL,
++			    "element %d = %#llx", index, value);
++}
++
++static void contract_rejects(struct kunit *test)
++{
++	struct rpi_acpi_window w = { };
++	struct contract c;
++	u64 vals[6];
++
++	expect_contract_rejected(test, 0, 2);		/* version */
++	expect_contract_rejected(test, 1, 0x81);	/* address space */
++	expect_contract_rejected(test, 2, 16);		/* region bytes */
++	expect_contract_rejected(test, 5, 0);		/* window size */
++
++	/* A window running past the 32-bit VideoCore bus. */
++	memcpy(vals, contract_v1, sizeof(vals));
++	vals[4] = 0xf0000000;
++	contract_init(&c, vals, 6);
++	KUNIT_EXPECT_EQ(test, rpi_acpi_parse_contract(&c.pkg, &w), -EINVAL);
++
++	/* Too few elements. */
++	contract_init(&c, contract_v1, 5);
++	KUNIT_EXPECT_EQ(test, rpi_acpi_parse_contract(&c.pkg, &w), -EINVAL);
++
++	/* A string where an integer belongs. */
++	contract_init(&c, contract_v1, 6);
++	c.el[3].type = ACPI_TYPE_STRING;
++	c.el[3].string.length = 0;
++	c.el[3].string.pointer = "";
++	KUNIT_EXPECT_EQ(test, rpi_acpi_parse_contract(&c.pkg, &w), -EINVAL);
++
++	/* Not a package at all. */
++	c.pkg.type = ACPI_TYPE_INTEGER;
++	KUNIT_EXPECT_EQ(test, rpi_acpi_parse_contract(&c.pkg, &w), -EINVAL);
++}
++
++static void bus_addr(struct kunit *test)
++{
++	const struct rpi_acpi_window w = {
++		.cpu_base = 0, .vc_base = 0xc0000000, .size = 0x40000000,
++	};
++	u32 bus = 0;
++
++	KUNIT_EXPECT_EQ(test, rpi_acpi_bus_addr(&w, 0x1000, 4096, &bus), 0);
++	KUNIT_EXPECT_EQ(test, bus, 0xc0001000);
++	KUNIT_EXPECT_EQ(test, rpi_acpi_bus_addr(&w, 0x3ffff000, 4096, &bus), 0);
++	KUNIT_EXPECT_EQ(test, bus, 0xfffff000);
++
++	bus = 42;
++	KUNIT_EXPECT_EQ(test, rpi_acpi_bus_addr(&w, 0x40000000, 1, &bus), -ERANGE);
++	KUNIT_EXPECT_EQ(test, rpi_acpi_bus_addr(&w, 0x3ffff800, 4096, &bus), -ERANGE);
++	KUNIT_EXPECT_EQ(test, bus, 42);
++}
++
++static struct kunit_case rpi_acpi_cases[] = {
++	KUNIT_CASE(rt_roundtrip),
++	KUNIT_CASE(rt_rejects),
++	KUNIT_CASE(rt_ignores_zone),
++	KUNIT_CASE(contract_ok),
++	KUNIT_CASE(contract_rejects),
++	KUNIT_CASE(bus_addr),
++	{ }
++};
++
++static struct kunit_suite rpi_acpi_suite = {
++	.name = "raspberrypi-acpi",
++	.test_cases = rpi_acpi_cases,
++};
++
++kunit_test_suite(rpi_acpi_suite);
+diff --git a/drivers/firmware/raspberrypi-acpi.c b/drivers/firmware/raspberrypi-acpi.c
+new file mode 100644
+index 000000000..6bc99d1b4
+--- /dev/null
++++ b/drivers/firmware/raspberrypi-acpi.c
+@@ -0,0 +1,571 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Raspberry Pi firmware mailbox on ACPI systems
++ *
++ * On a Raspberry Pi 5 booted with ACPI firmware, the VideoCore's property
++ * mailbox (RPI1012) starts out owned by the UEFI runtime services, which
++ * read the PMIC's real-time clock through it. Two agents using the mailbox
++ * without coordination corrupt each other's transactions, so the firmware
++ * defines a one-way handoff (_DSM a95b0d30-818e-4a96-a47b-726d07230502):
++ * a native driver checks the contract (function 3), prepares to serve the
++ * RTC, then requests ownership (function 2). From then on UEFI refuses
++ * mailbox calls and this driver is the only path to the firmware.
++ *
++ * The ACPI Time and Alarm Device reaches the RTC through operation region
++ * space 0x80 on this device: a command DWORD (1 get, 2 set), a status DWORD
++ * (0 success, all-ones failure) and the 16-byte ACPI real-time buffer. This
++ * driver serves that region, so acpi-tad provides the RTC unchanged. Other
++ * firmware clients, such as cpufreq, bind to auxiliary devices it creates
++ * and call rpi_acpi_fw_property().
++ *
++ * The mainline devicetree stack (bcm2835-mailbox, raspberrypi-firmware) is
++ * built on OF nodes throughout and doesn't bind here.
++ */
++
++#include <linux/acpi.h>
++#include <linux/auxiliary_bus.h>
++#include <linux/build_bug.h>
++#include <linux/delay.h>
++#include <linux/dma-mapping.h>
++#include <linux/gfp.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/limits.h>
++#include <linux/mm.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/platform_device.h>
++#include <linux/rtc.h>
++#include <linux/sizes.h>
++#include <linux/types.h>
++#include <linux/uuid.h>
++
++#include <soc/bcm2835/raspberrypi-acpi.h>
++#include <soc/bcm2835/raspberrypi-firmware.h>
++
++/* BCM2835-style mailbox: replies on mailbox 0, requests on mailbox 1. */
++#define MAIL0_RD		0x00
++#define MAIL0_STA		0x18
++#define MAIL1_WRT		0x20
++#define MAIL1_STA		0x38
++#define MAIL_FULL		BIT(31)
++#define MAIL_EMPTY		BIT(30)
++#define MBOX_CHAN_PROPERTY	8
++#define MBOX_CHAN_MASK		0xf
++
++/* Words of a one-tag request: size, status, tag header (3), end tag. */
++#define RPI_ACPI_MSG_OVERHEAD	(6 * sizeof(u32))
++#define RPI_ACPI_TAG_RESPONSE	BIT(31)
++
++#define RPI_ACPI_DSM_REV		1
++#define RPI_ACPI_DSM_HANDOFF		2
++#define RPI_ACPI_DSM_CONTRACT		3
++#define RPI_ACPI_HANDOFF_OK		0
++#define RPI_ACPI_HANDOFF_BUSY		1
++#define RPI_ACPI_HANDOFF_TRIES		5
++
++/* _DSM function 3: the RTC region and DMA window the firmware describes. */
++#define RPI_ACPI_CONTRACT_VERSION	1
++#define RPI_ACPI_RTC_SPACE		0x80
++#define RPI_ACPI_RTC_REGION_BYTES	24
++
++/* The RTC region's commands, and the PMIC RTC register holding the time. */
++#define RPI_ACPI_RTC_GET		1
++#define RPI_ACPI_RTC_SET		2
++#define RPI_ACPI_RTC_FAILED		U32_MAX
++#define RPI_RTC_REG_TIME		0
++
++#define RPI_ACPI_TZ_UNSPECIFIED	0x07ff
++
++static const guid_t rpi_acpi_dsm_guid =
++	GUID_INIT(0xa95b0d30, 0x818e, 0x4a96,
++		  0xa4, 0x7b, 0x72, 0x6d, 0x07, 0x23, 0x05, 0x02);
++
++/* The ACPI real-time buffer _GRT returns and _SRT takes. */
++struct rpi_acpi_rt {
++	u16 year;
++	u8 month;
++	u8 day;
++	u8 hour;
++	u8 minute;
++	u8 second;
++	u8 valid;
++	u16 msec;
++	s16 tz;
++	u8 daylight;
++	u8 pad[3];
++} __packed;
++static_assert(sizeof(struct rpi_acpi_rt) == 16);
++
++/* CPU memory [cpu_base, cpu_base + size) is VideoCore address vc_base. */
++struct rpi_acpi_window {
++	u64 cpu_base;
++	u64 vc_base;
++	u64 size;
++};
++
++struct rpi_acpi_fw {
++	struct device *dev;
++	acpi_handle handle;
++	void __iomem *mbox;
++	struct rpi_acpi_window win;
++
++	/* Serialises transactions and guards owned and the buffer. */
++	struct mutex lock;
++	bool owned;
++	struct page *page;
++	u32 *buf;
++	dma_addr_t dma;
++	u32 bus;
++
++	/*
++	 * The RTC region as AML last wrote it: command, status, time.
++	 * The region's only user is a Serialized method, so AML never
++	 * accesses it concurrently.
++	 */
++	u32 region[RPI_ACPI_RTC_REGION_BYTES / sizeof(u32)];
++};
++
++/*
++ * The PMIC counts UTC seconds in 32 bits. The time zone and daylight fields
++ * are ignored: acpi-tad always passes an unspecified zone, and the kernel
++ * keeps the RTC in UTC.
++ */
++static int rpi_acpi_rt_to_secs(const struct rpi_acpi_rt *rt, u32 *secs)
++{
++	struct rtc_time tm = {
++		.tm_year = rt->year - 1900,
++		.tm_mon = rt->month - 1,
++		.tm_mday = rt->day,
++		.tm_hour = rt->hour,
++		.tm_min = rt->minute,
++		.tm_sec = rt->second,
++	};
++	time64_t t;
++
++	if (rt->year < 1970)
++		return -ERANGE;
++	if (rtc_valid_tm(&tm))
++		return -EINVAL;
++
++	t = rtc_tm_to_time64(&tm);
++	if (t > U32_MAX)
++		return -ERANGE;
++
++	*secs = t;
++	return 0;
++}
++
++static void rpi_acpi_secs_to_rt(u32 secs, struct rpi_acpi_rt *rt)
++{
++	struct rtc_time tm;
++
++	rtc_time64_to_tm(secs, &tm);
++	*rt = (struct rpi_acpi_rt) {
++		.year = tm.tm_year + 1900,
++		.month = tm.tm_mon + 1,
++		.day = tm.tm_mday,
++		.hour = tm.tm_hour,
++		.minute = tm.tm_min,
++		.second = tm.tm_sec,
++		.valid = 1,
++		.tz = RPI_ACPI_TZ_UNSPECIFIED,
++	};
++}
++
++/*
++ * _DSM function 3: {version, region space, region bytes, CPU base,
++ * VideoCore base, window bytes}. The window must fit the 32-bit
++ * VideoCore bus.
++ */
++static int rpi_acpi_parse_contract(const union acpi_object *obj,
++				   struct rpi_acpi_window *w)
++{
++	u64 v[6];
++	int i;
++
++	if (!obj || obj->type != ACPI_TYPE_PACKAGE ||
++	    obj->package.count < ARRAY_SIZE(v))
++		return -EINVAL;
++
++	for (i = 0; i < ARRAY_SIZE(v); i++) {
++		const union acpi_object *el = &obj->package.elements[i];
++
++		if (el->type != ACPI_TYPE_INTEGER)
++			return -EINVAL;
++		v[i] = el->integer.value;
++	}
++
++	if (v[0] != RPI_ACPI_CONTRACT_VERSION || v[1] != RPI_ACPI_RTC_SPACE ||
++	    v[2] < RPI_ACPI_RTC_REGION_BYTES || !v[5] ||
++	    v[4] > SZ_4G || v[5] > SZ_4G - v[4])
++		return -EINVAL;
++
++	w->cpu_base = v[3];
++	w->vc_base = v[4];
++	w->size = v[5];
++	return 0;
++}
++
++/* The VideoCore's address of [phys, phys + len), if the window covers it. */
++static int rpi_acpi_bus_addr(const struct rpi_acpi_window *w, phys_addr_t phys,
++			     size_t len, u32 *bus)
++{
++	if (phys < w->cpu_base || len > w->size ||
++	    phys - w->cpu_base > w->size - len)
++		return -ERANGE;
++
++	*bus = phys - w->cpu_base + w->vc_base;
++	return 0;
++}
++
++static int rpi_acpi_transaction(struct rpi_acpi_fw *fw)
++{
++	u32 stat, msg;
++	int i, ret;
++
++	lockdep_assert_held(&fw->lock);
++
++	/* A reply to a request that timed out earlier may still be queued. */
++	for (i = 0; i < 16 && !(readl(fw->mbox + MAIL0_STA) & MAIL_EMPTY); i++)
++		readl(fw->mbox + MAIL0_RD);
++
++	dma_sync_single_for_device(fw->dev, fw->dma, PAGE_SIZE, DMA_BIDIRECTIONAL);
++
++	ret = readl_poll_timeout(fw->mbox + MAIL1_STA, stat, !(stat & MAIL_FULL),
++				 10, 10 * USEC_PER_MSEC);
++	if (ret)
++		return ret;
++
++	writel((fw->bus & ~MBOX_CHAN_MASK) | MBOX_CHAN_PROPERTY,
++	       fw->mbox + MAIL1_WRT);
++
++	ret = readl_poll_timeout(fw->mbox + MAIL0_STA, stat, !(stat & MAIL_EMPTY),
++				 10, 100 * USEC_PER_MSEC);
++	dma_sync_single_for_cpu(fw->dev, fw->dma, PAGE_SIZE, DMA_BIDIRECTIONAL);
++	if (ret)
++		return ret;
++
++	msg = readl(fw->mbox + MAIL0_RD);
++	if ((msg & MBOX_CHAN_MASK) != MBOX_CHAN_PROPERTY)
++		return -EIO;
++
++	return 0;
++}
++
++/**
++ * rpi_acpi_fw_property() - Submit one firmware property tag
++ * @fw:		The mailbox, from rpi_acpi_fw_get().
++ * @tag:	One of enum rpi_firmware_property_tag.
++ * @data:	Tag value buffer, sent and replaced by the firmware's answer.
++ * @len:	Size of @data in bytes, a multiple of 4.
++ *
++ * Like rpi_firmware_property(), for the ACPI mailbox. Sleeps.
++ *
++ * Return: 0, -ENODEV if the driver doesn't own the mailbox, -EINVAL for a
++ * bad length, -ETIMEDOUT, or -EIO if the firmware didn't answer the tag.
++ */
++int rpi_acpi_fw_property(struct rpi_acpi_fw *fw, u32 tag, void *data, size_t len)
++{
++	u32 size = RPI_ACPI_MSG_OVERHEAD + len;
++	u32 *buf = fw->buf;
++	int ret;
++
++	if (len % sizeof(u32) || size > PAGE_SIZE)
++		return -EINVAL;
++
++	mutex_lock(&fw->lock);
++	if (!fw->owned) {
++		ret = -ENODEV;
++		goto unlock;
++	}
++
++	buf[0] = size;
++	buf[1] = RPI_FIRMWARE_STATUS_REQUEST;
++	buf[2] = tag;
++	buf[3] = len;
++	buf[4] = 0;
++	memcpy(&buf[5], data, len);
++	buf[5 + len / sizeof(u32)] = RPI_FIRMWARE_PROPERTY_END;
++
++	ret = rpi_acpi_transaction(fw);
++	if (!ret && (buf[1] != RPI_FIRMWARE_STATUS_SUCCESS ||
++		     !(buf[4] & RPI_ACPI_TAG_RESPONSE)))
++		ret = -EIO;
++	if (!ret)
++		memcpy(data, &buf[5], len);
++	else
++		dev_err_ratelimited(fw->dev,
++				    "tag %#x failed: %d (status %#x, tag response %#x)\n",
++				    tag, ret, buf[1], buf[4]);
++unlock:
++	mutex_unlock(&fw->lock);
++	return ret;
++}
++EXPORT_SYMBOL_NS_GPL(rpi_acpi_fw_property, "RASPBERRYPI_ACPI");
++
++/**
++ * rpi_acpi_fw_get() - The mailbox behind a client's auxiliary device
++ * @adev:	An auxiliary device this driver created.
++ *
++ * Return: the mailbox, valid while the client stays bound.
++ */
++struct rpi_acpi_fw *rpi_acpi_fw_get(struct auxiliary_device *adev)
++{
++	return dev_get_drvdata(adev->dev.parent);
++}
++EXPORT_SYMBOL_NS_GPL(rpi_acpi_fw_get, "RASPBERRYPI_ACPI");
++
++static int rpi_acpi_rtc_get(struct rpi_acpi_fw *fw, struct rpi_acpi_rt *rt)
++{
++	u32 reg[2] = { RPI_RTC_REG_TIME, 0 };
++	int ret;
++
++	ret = rpi_acpi_fw_property(fw, RPI_FIRMWARE_GET_RTC_REG, reg, sizeof(reg));
++	if (ret)
++		return ret;
++
++	rpi_acpi_secs_to_rt(reg[1], rt);
++	return 0;
++}
++
++static int rpi_acpi_rtc_set(struct rpi_acpi_fw *fw, const struct rpi_acpi_rt *rt)
++{
++	u32 reg[2] = { RPI_RTC_REG_TIME, 0 };
++	int ret;
++
++	ret = rpi_acpi_rt_to_secs(rt, &reg[1]);
++	if (ret)
++		return ret;
++
++	return rpi_acpi_fw_property(fw, RPI_FIRMWARE_SET_RTC_REG, reg, sizeof(reg));
++}
++
++/* AML has staged the time (for a set) and written the command DWORD. */
++static void rpi_acpi_rtc_command(struct rpi_acpi_fw *fw, u32 command)
++{
++	struct rpi_acpi_rt rt = { };
++	int ret;
++
++	switch (command) {
++	case RPI_ACPI_RTC_GET:
++		ret = rpi_acpi_rtc_get(fw, &rt);
++		/* On failure the zeroed buffer reads as Valid = 0. */
++		memcpy(&fw->region[2], &rt, sizeof(rt));
++		break;
++	case RPI_ACPI_RTC_SET:
++		memcpy(&rt, &fw->region[2], sizeof(rt));
++		ret = rpi_acpi_rtc_set(fw, &rt);
++		break;
++	default:
++		ret = -EINVAL;
++		break;
++	}
++
++	fw->region[1] = ret ? RPI_ACPI_RTC_FAILED : 0;
++}
++
++static acpi_status rpi_acpi_rtc_region(u32 function, acpi_physical_address addr,
++				       u32 bits, u64 *value, void *handler_context,
++				       void *region_context)
++{
++	struct rpi_acpi_fw *fw = handler_context;
++	unsigned int i = addr / sizeof(u32);
++
++	if (bits != 32 || addr % sizeof(u32) || addr >= RPI_ACPI_RTC_REGION_BYTES)
++		return AE_BAD_PARAMETER;
++
++	if ((function & ACPI_IO_MASK) == ACPI_READ) {
++		*value = fw->region[i];
++		return AE_OK;
++	}
++
++	fw->region[i] = *value;
++	if (i == 0)
++		rpi_acpi_rtc_command(fw, *value);
++
++	return AE_OK;
++}
++
++static void rpi_acpi_remove_region(void *data)
++{
++	struct rpi_acpi_fw *fw = data;
++
++	acpi_remove_address_space_handler(fw->handle, RPI_ACPI_RTC_SPACE,
++					  rpi_acpi_rtc_region);
++}
++
++static void rpi_acpi_free_buffer(void *data)
++{
++	struct rpi_acpi_fw *fw = data;
++
++	dma_unmap_single(fw->dev, fw->dma, PAGE_SIZE, DMA_BIDIRECTIONAL);
++	free_contig_range(page_to_pfn(fw->page), 1);
++}
++
++/*
++ * The request buffer has to be inside the firmware's DMA window (the first
++ * GiB). The DMA zone spans 4 GiB here, so take the lowest free page:
++ * alloc_contig_pages() scans a zone upwards from its start. If the kernel
++ * translated the mapping through the window itself, use its address;
++ * otherwise translate the physical address with the window from _DSM.
++ */
++static int rpi_acpi_alloc_buffer(struct rpi_acpi_fw *fw)
++{
++	const struct rpi_acpi_window *w = &fw->win;
++	int ret;
++
++	fw->page = alloc_contig_pages(1, GFP_KERNEL | GFP_DMA | __GFP_ZERO,
++				      numa_node_id(), NULL);
++	if (!fw->page)
++		return -ENOMEM;
++	fw->buf = page_address(fw->page);
++
++	fw->dma = dma_map_single(fw->dev, fw->buf, PAGE_SIZE, DMA_BIDIRECTIONAL);
++	ret = dma_mapping_error(fw->dev, fw->dma);
++	if (ret) {
++		free_contig_range(page_to_pfn(fw->page), 1);
++		return ret;
++	}
++
++	if (fw->dma >= w->vc_base && fw->dma - w->vc_base <= w->size - PAGE_SIZE) {
++		fw->bus = fw->dma;
++	} else {
++		ret = rpi_acpi_bus_addr(w, page_to_phys(fw->page), PAGE_SIZE,
++					&fw->bus);
++		if (ret) {
++			dev_err(fw->dev, "no page inside the firmware's DMA window (got %pa)\n",
++				&fw->dma);
++			rpi_acpi_free_buffer(fw);
++			return ret;
++		}
++	}
++
++	return devm_add_action_or_reset(fw->dev, rpi_acpi_free_buffer, fw);
++}
++
++/*
++ * Ownership is one-way: there is no release before reboot, and a failed
++ * request is final too. Asking again after a successful handoff (a rebind)
++ * succeeds.
++ */
++static u64 rpi_acpi_request_ownership(struct rpi_acpi_fw *fw)
++{
++	union acpi_object *obj;
++	u64 result;
++	int i;
++
++	for (i = 0; ; i++) {
++		obj = acpi_evaluate_dsm_typed(fw->handle, &rpi_acpi_dsm_guid,
++					      RPI_ACPI_DSM_REV, RPI_ACPI_DSM_HANDOFF,
++					      NULL, ACPI_TYPE_INTEGER);
++		result = obj ? obj->integer.value : U64_MAX;
++		ACPI_FREE(obj);
++
++		if (result != RPI_ACPI_HANDOFF_BUSY || i == RPI_ACPI_HANDOFF_TRIES - 1)
++			return result;
++		fsleep(10 * USEC_PER_MSEC);
++	}
++}
++
++static int rpi_acpi_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct auxiliary_device *adev;
++	struct rpi_acpi_fw *fw;
++	union acpi_object *obj;
++	acpi_status status;
++	u64 result;
++	int ret;
++
++	fw = devm_kzalloc(dev, sizeof(*fw), GFP_KERNEL);
++	if (!fw)
++		return -ENOMEM;
++	fw->dev = dev;
++	fw->handle = ACPI_HANDLE(dev);
++	ret = devm_mutex_init(dev, &fw->lock);
++	if (ret)
++		return ret;
++	platform_set_drvdata(pdev, fw);
++
++	if (!acpi_check_dsm(fw->handle, &rpi_acpi_dsm_guid, RPI_ACPI_DSM_REV,
++			    BIT(1) | BIT(RPI_ACPI_DSM_HANDOFF) |
++			    BIT(RPI_ACPI_DSM_CONTRACT)))
++		return dev_err_probe(dev, -ENODEV, "no mailbox handoff _DSM\n");
++
++	obj = acpi_evaluate_dsm_typed(fw->handle, &rpi_acpi_dsm_guid,
++				      RPI_ACPI_DSM_REV, RPI_ACPI_DSM_CONTRACT,
++				      NULL, ACPI_TYPE_PACKAGE);
++	ret = rpi_acpi_parse_contract(obj, &fw->win);
++	ACPI_FREE(obj);
++	if (ret)
++		return dev_err_probe(dev, -ENODEV, "unsupported mailbox contract\n");
++
++	fw->mbox = devm_platform_ioremap_resource(pdev, 0);
++	if (IS_ERR(fw->mbox))
++		return PTR_ERR(fw->mbox);
++
++	/* The kernel rejects a DMA mask narrower than its DMA zone. */
++	ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
++	if (ret)
++		return dev_err_probe(dev, ret, "no 32-bit DMA mask\n");
++
++	ret = rpi_acpi_alloc_buffer(fw);
++	if (ret)
++		return ret;
++
++	/* The RTC has to be served before ownership is requested. */
++	status = acpi_install_address_space_handler(fw->handle, RPI_ACPI_RTC_SPACE,
++						    rpi_acpi_rtc_region, NULL, fw);
++	if (ACPI_FAILURE(status))
++		return dev_err_probe(dev, -ENODEV, "cannot serve the RTC region: %s\n",
++				     acpi_format_exception(status));
++	ret = devm_add_action_or_reset(dev, rpi_acpi_remove_region, fw);
++	if (ret)
++		return ret;
++
++	result = rpi_acpi_request_ownership(fw);
++	if (result != RPI_ACPI_HANDOFF_OK) {
++		/* Stay bound: the region keeps answering, with failures. */
++		dev_err(dev, "firmware refused the mailbox handoff (%#llx): no RTC or cpufreq\n",
++			result);
++		return 0;
++	}
++
++	mutex_lock(&fw->lock);
++	fw->owned = true;
++	mutex_unlock(&fw->lock);
++
++	/* RTC0 waits for this device (_DEP). */
++	acpi_dev_clear_dependencies(ACPI_COMPANION(dev));
++
++	adev = devm_auxiliary_device_create(dev, "cpufreq", NULL);
++	if (!adev)
++		dev_warn(dev, "cannot create the cpufreq device\n");
++
++	dev_info(dev, "took over the VideoCore mailbox (buffer at %#x)\n", fw->bus);
++	return 0;
++}
++
++static const struct acpi_device_id rpi_acpi_ids[] = {
++	{ "RPI1012" },
++	{ }
++};
++MODULE_DEVICE_TABLE(acpi, rpi_acpi_ids);
++
++static struct platform_driver rpi_acpi_driver = {
++	.probe = rpi_acpi_probe,
++	.driver = {
++		.name = "raspberrypi-acpi",
++		.acpi_match_table = rpi_acpi_ids,
++	},
++};
++module_platform_driver(rpi_acpi_driver);
++
++MODULE_DESCRIPTION("Raspberry Pi firmware mailbox on ACPI systems");
++MODULE_LICENSE("GPL");
++
++#ifdef CONFIG_RASPBERRYPI_FIRMWARE_ACPI_KUNIT_TEST
++#include "raspberrypi-acpi-test.c"
++#endif
+diff --git a/include/soc/bcm2835/raspberrypi-acpi.h b/include/soc/bcm2835/raspberrypi-acpi.h
+new file mode 100644
+index 000000000..93cd404af
+--- /dev/null
++++ b/include/soc/bcm2835/raspberrypi-acpi.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Raspberry Pi firmware mailbox on ACPI systems: the interface for drivers
++ * of the auxiliary devices drivers/firmware/raspberrypi-acpi.c creates.
++ */
++#ifndef __SOC_RASPBERRY_ACPI_H__
++#define __SOC_RASPBERRY_ACPI_H__
++
++#include <linux/types.h>
++
++struct auxiliary_device;
++struct rpi_acpi_fw;
++
++struct rpi_acpi_fw *rpi_acpi_fw_get(struct auxiliary_device *adev);
++int rpi_acpi_fw_property(struct rpi_acpi_fw *fw, u32 tag, void *data, size_t len);
++
++#endif /* __SOC_RASPBERRY_ACPI_H__ */
+-- 
+2.56.1
+

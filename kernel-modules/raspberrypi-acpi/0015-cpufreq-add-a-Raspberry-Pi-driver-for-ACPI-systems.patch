@@ -1,0 +1,374 @@
+From 38e2d80e865c347df9ce43bbd87c55ff574f6b99 Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Sun, 6 Dec 2026 02:07:56 -0600
+Subject: [PATCH 15/15] cpufreq: add a Raspberry Pi driver for ACPI systems
+
+On a devicetree boot the Raspberry Pi's ARM clock is set through the
+firmware by clk-raspberrypi, with cpufreq-dt on top. Both find their
+clock and firmware through devicetree nodes, so neither binds on a
+Raspberry Pi 5 booted with ACPI firmware.
+
+There the firmware mailbox driver (raspberrypi-acpi) owns the mailbox
+and creates an auxiliary device for cpufreq. Bind to it: read the ARM
+clock's range from the firmware once, offer rates in 100 MHz steps from
+the minimum, ending at the maximum, and set the clock through the
+mailbox driver. The four cores share one clock, so there is one policy.
+
+The firmware doesn't always grant the requested rate exactly; get()
+reports what it set. Without devicetree or CPPC nothing fills in
+capacity_freq_ref, so set it to the maximum rate to keep frequency
+invariance working.
+
+Assisted-by: Claude
+---
+ MAINTAINERS                                   |   1 +
+ drivers/cpufreq/Kconfig.arm                   |  21 ++
+ drivers/cpufreq/Makefile                      |   1 +
+ .../cpufreq/raspberrypi-acpi-cpufreq-test.c   |  82 ++++++++
+ drivers/cpufreq/raspberrypi-acpi-cpufreq.c    | 189 ++++++++++++++++++
+ 5 files changed, 294 insertions(+)
+ create mode 100644 drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c
+ create mode 100644 drivers/cpufreq/raspberrypi-acpi-cpufreq.c
+
+diff --git a/MAINTAINERS b/MAINTAINERS
+index b40d26804..79bfe0c49 100644
+--- a/MAINTAINERS
++++ b/MAINTAINERS
+@@ -22813,6 +22813,7 @@ RASPBERRY PI ACPI FIRMWARE MAILBOX DRIVER
+ M:	Matt Jallen <jalle008@proton.me>
+ L:	linux-acpi@vger.kernel.org
+ S:	Maintained
++F:	drivers/cpufreq/raspberrypi-acpi-cpufreq*
+ F:	drivers/firmware/raspberrypi-acpi*
+ F:	include/soc/bcm2835/raspberrypi-acpi.h
+ 
+diff --git a/drivers/cpufreq/Kconfig.arm b/drivers/cpufreq/Kconfig.arm
+index a441668f9..0be8834a4 100644
+--- a/drivers/cpufreq/Kconfig.arm
++++ b/drivers/cpufreq/Kconfig.arm
+@@ -172,6 +172,27 @@ config ARM_RASPBERRYPI_CPUFREQ
+ 
+ 	  If in doubt, say N.
+ 
++config ARM_RASPBERRYPI_ACPI_CPUFREQ
++	tristate "Raspberry Pi cpufreq support on ACPI systems"
++	depends on RASPBERRYPI_FIRMWARE_ACPI && GENERIC_ARCH_TOPOLOGY
++	help
++	  This adds the CPUFreq driver for a Raspberry Pi 5 booted with ACPI
++	  firmware. It sets the ARM clock through the firmware mailbox driver
++	  (RASPBERRYPI_FIRMWARE_ACPI), in 100 MHz steps between the rates the
++	  firmware allows.
++
++	  If in doubt, say N.
++
++config ARM_RASPBERRYPI_ACPI_CPUFREQ_KUNIT_TEST
++	bool "KUnit tests for the Raspberry Pi ACPI cpufreq driver" if !KUNIT_ALL_TESTS
++	depends on ARM_RASPBERRYPI_ACPI_CPUFREQ && KUNIT
++	default KUNIT_ALL_TESTS
++	help
++	  Unit tests for how the driver builds its frequency table from the
++	  firmware's minimum and maximum ARM clock rates.
++
++	  If unsure, say N.
++
+ config ARM_S3C64XX_CPUFREQ
+ 	bool "Samsung S3C64XX"
+ 	depends on CPU_S3C6410 || COMPILE_TEST
+diff --git a/drivers/cpufreq/Makefile b/drivers/cpufreq/Makefile
+index 6c7a39b7f..ae3b8e7a6 100644
+--- a/drivers/cpufreq/Makefile
++++ b/drivers/cpufreq/Makefile
+@@ -72,6 +72,7 @@ obj-$(CONFIG_PXA3xx)			+= pxa3xx-cpufreq.o
+ obj-$(CONFIG_ARM_QCOM_CPUFREQ_HW)	+= qcom-cpufreq-hw.o
+ obj-$(CONFIG_ARM_QCOM_CPUFREQ_NVMEM)	+= qcom-cpufreq-nvmem.o
+ obj-$(CONFIG_ARM_RASPBERRYPI_CPUFREQ) 	+= raspberrypi-cpufreq.o
++obj-$(CONFIG_ARM_RASPBERRYPI_ACPI_CPUFREQ)	+= raspberrypi-acpi-cpufreq.o
+ obj-$(CONFIG_ARM_S3C64XX_CPUFREQ)	+= s3c64xx-cpufreq.o
+ obj-$(CONFIG_ARM_S5PV210_CPUFREQ)	+= s5pv210-cpufreq.o
+ obj-$(CONFIG_ARM_SA1110_CPUFREQ)	+= sa1110-cpufreq.o
+diff --git a/drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c b/drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c
+new file mode 100644
+index 000000000..fe4b8e7a4
+--- /dev/null
++++ b/drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c
+@@ -0,0 +1,82 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * KUnit tests for the Raspberry Pi ACPI cpufreq driver's frequency table.
++ * Included by raspberrypi-acpi-cpufreq.c to reach its static helper.
++ */
++
++#include <kunit/device.h>
++#include <kunit/test.h>
++
++static struct cpufreq_frequency_table *table(struct kunit *test, u32 min_khz,
++					     u32 max_khz)
++{
++	struct device *dev = kunit_device_register(test, "rpi-cpufreq-test");
++
++	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, dev);
++	return rpi_acpi_cpufreq_table(dev, min_khz, max_khz);
++}
++
++static unsigned int entries(const struct cpufreq_frequency_table *t)
++{
++	unsigned int n = 0;
++
++	while (t[n].frequency != CPUFREQ_TABLE_END)
++		n++;
++	return n;
++}
++
++static void table_even_range(struct kunit *test)
++{
++	struct cpufreq_frequency_table *t = table(test, 1500000, 2400000);
++	unsigned int i;
++
++	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, t);
++	KUNIT_ASSERT_EQ(test, entries(t), 10);
++	for (i = 0; i < 10; i++)
++		KUNIT_EXPECT_EQ(test, t[i].frequency, 1500000 + i * 100000);
++}
++
++static void table_ends_at_max(struct kunit *test)
++{
++	struct cpufreq_frequency_table *t = table(test, 1500000, 2450000);
++
++	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, t);
++	KUNIT_ASSERT_EQ(test, entries(t), 11);
++	KUNIT_EXPECT_EQ(test, t[9].frequency, 2400000);
++	KUNIT_EXPECT_EQ(test, t[10].frequency, 2450000);
++}
++
++static void table_single_rate(struct kunit *test)
++{
++	struct cpufreq_frequency_table *t = table(test, 1500000, 1500000);
++
++	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, t);
++	KUNIT_ASSERT_EQ(test, entries(t), 1);
++	KUNIT_EXPECT_EQ(test, t[0].frequency, 1500000);
++}
++
++static void table_rejects(struct kunit *test)
++{
++	struct device *dev = kunit_device_register(test, "rpi-cpufreq-test");
++
++	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, dev);
++	KUNIT_EXPECT_EQ(test, PTR_ERR(rpi_acpi_cpufreq_table(dev, 2400000, 1500000)),
++			-EINVAL);
++	KUNIT_EXPECT_EQ(test, PTR_ERR(rpi_acpi_cpufreq_table(dev, 0, 2400000)),
++			-EINVAL);
++}
++
++static struct kunit_case rpi_acpi_cpufreq_cases[] = {
++	KUNIT_CASE(table_even_range),
++	KUNIT_CASE(table_ends_at_max),
++	KUNIT_CASE(table_single_rate),
++	KUNIT_CASE(table_rejects),
++	{ }
++};
++
++static struct kunit_suite rpi_acpi_cpufreq_suite = {
++	.name = "raspberrypi-acpi-cpufreq",
++	.test_cases = rpi_acpi_cpufreq_cases,
++};
++
++kunit_test_suite(rpi_acpi_cpufreq_suite);
+diff --git a/drivers/cpufreq/raspberrypi-acpi-cpufreq.c b/drivers/cpufreq/raspberrypi-acpi-cpufreq.c
+new file mode 100644
+index 000000000..9318c206e
+--- /dev/null
++++ b/drivers/cpufreq/raspberrypi-acpi-cpufreq.c
+@@ -0,0 +1,189 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Raspberry Pi cpufreq driver on ACPI systems
++ *
++ * On a devicetree boot the ARM clock is driven through the firmware by
++ * clk-raspberrypi and cpufreq-dt, which need OF nodes. On a Raspberry Pi 5
++ * booted with ACPI firmware the firmware mailbox driver (raspberrypi-acpi)
++ * owns the mailbox instead and creates an auxiliary device for this driver,
++ * which reads the ARM clock's range once and then sets the clock as the
++ * governor asks. The four cores share the one clock.
++ */
++
++#include <linux/arch_topology.h>
++#include <linux/auxiliary_bus.h>
++#include <linux/cpufreq.h>
++#include <linux/cpumask.h>
++#include <linux/device.h>
++#include <linux/err.h>
++#include <linux/math.h>
++#include <linux/minmax.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/time64.h>
++
++#include <soc/bcm2835/raspberrypi-acpi.h>
++#include <soc/bcm2835/raspberrypi-firmware.h>
++
++#define RPI_CPUFREQ_STEP_KHZ	100000
++
++/* Evenly spaced rates from the minimum, ending exactly at the maximum. */
++static struct cpufreq_frequency_table *
++rpi_acpi_cpufreq_table(struct device *dev, u32 min_khz, u32 max_khz)
++{
++	struct cpufreq_frequency_table *table;
++	unsigned int i, n;
++
++	if (!min_khz || max_khz < min_khz)
++		return ERR_PTR(-EINVAL);
++
++	n = DIV_ROUND_UP(max_khz - min_khz, RPI_CPUFREQ_STEP_KHZ) + 1;
++	table = devm_kcalloc(dev, n + 1, sizeof(*table), GFP_KERNEL);
++	if (!table)
++		return ERR_PTR(-ENOMEM);
++
++	for (i = 0; i < n; i++)
++		table[i].frequency = min(min_khz + i * RPI_CPUFREQ_STEP_KHZ, max_khz);
++	table[n].frequency = CPUFREQ_TABLE_END;
++
++	return table;
++}
++
++/* There is one ARM clock, so one instance; cpufreq's get() has no context. */
++static struct rpi_acpi_fw *rpi_cpufreq_fw;
++static struct device *rpi_cpufreq_dev;
++static struct cpufreq_frequency_table *rpi_cpufreq_freqs;
++
++/* Clock tag body: clock id, rate in Hz, and (for set) skip turbo. */
++static int rpi_acpi_cpufreq_clk(u32 tag, u32 *rate)
++{
++	u32 msg[3] = { RPI_FIRMWARE_ARM_CLK_ID, *rate, 0 };
++	int ret;
++
++	ret = rpi_acpi_fw_property(rpi_cpufreq_fw, tag, msg, sizeof(msg));
++	if (!ret)
++		*rate = msg[1];
++
++	return ret;
++}
++
++static int rpi_acpi_cpufreq_target_index(struct cpufreq_policy *policy,
++					 unsigned int index)
++{
++	u32 want = policy->freq_table[index].frequency * 1000;
++	u32 rate = want;
++	int ret;
++
++	ret = rpi_acpi_cpufreq_clk(RPI_FIRMWARE_SET_CLOCK_RATE, &rate);
++	if (!ret && rate != want)
++		dev_warn_once(rpi_cpufreq_dev, "asked for %u Hz, the firmware set %u Hz\n",
++			      want, rate);
++
++	return ret;
++}
++
++static unsigned int rpi_acpi_cpufreq_get(unsigned int cpu)
++{
++	u32 rate = 0;
++
++	if (rpi_acpi_cpufreq_clk(RPI_FIRMWARE_GET_CLOCK_RATE, &rate))
++		return 0;
++
++	return rate / 1000;
++}
++
++static int rpi_acpi_cpufreq_init(struct cpufreq_policy *policy)
++{
++	cpufreq_generic_init(policy, rpi_cpufreq_freqs, NSEC_PER_MSEC);
++	return 0;
++}
++
++static struct cpufreq_driver rpi_acpi_cpufreq_driver = {
++	.name		= "raspberrypi-acpi",
++	.flags		= CPUFREQ_CONST_LOOPS,
++	.verify		= cpufreq_generic_frequency_table_verify,
++	.target_index	= rpi_acpi_cpufreq_target_index,
++	.get		= rpi_acpi_cpufreq_get,
++	.init		= rpi_acpi_cpufreq_init,
++};
++
++static int rpi_acpi_cpufreq_probe(struct auxiliary_device *adev,
++				  const struct auxiliary_device_id *id)
++{
++	struct device *dev = &adev->dev;
++	struct cpufreq_frequency_table *table;
++	u32 min_hz = 0, max_hz = 0;
++	unsigned int cpu;
++	int ret;
++
++	if (rpi_cpufreq_fw)
++		return -EBUSY;
++
++	rpi_cpufreq_fw = rpi_acpi_fw_get(adev);
++	rpi_cpufreq_dev = dev;
++
++	ret = rpi_acpi_cpufreq_clk(RPI_FIRMWARE_GET_MIN_CLOCK_RATE, &min_hz);
++	if (!ret)
++		ret = rpi_acpi_cpufreq_clk(RPI_FIRMWARE_GET_MAX_CLOCK_RATE, &max_hz);
++	if (ret) {
++		dev_err_probe(dev, ret, "cannot read the ARM clock range\n");
++		goto err;
++	}
++
++	table = rpi_acpi_cpufreq_table(dev, min_hz / 1000, max_hz / 1000);
++	if (IS_ERR(table)) {
++		ret = dev_err_probe(dev, PTR_ERR(table), "bad ARM clock range %u-%u Hz\n",
++				    min_hz, max_hz);
++		goto err;
++	}
++	rpi_cpufreq_freqs = table;
++
++	/*
++	 * Frequency invariance scales against capacity_freq_ref, which only
++	 * the devicetree and CPPC paths fill in. Left at zero, every
++	 * transition trips the warning in topology_set_freq_scale() and the
++	 * scheduler never learns the CPUs slowed down.
++	 */
++	for_each_possible_cpu(cpu)
++		per_cpu(capacity_freq_ref, cpu) = max_hz / 1000;
++
++	ret = cpufreq_register_driver(&rpi_acpi_cpufreq_driver);
++	if (ret) {
++		dev_err_probe(dev, ret, "cannot register the cpufreq driver\n");
++		goto err;
++	}
++
++	dev_info(dev, "ARM clock %u-%u MHz\n", min_hz / 1000000, max_hz / 1000000);
++	return 0;
++
++err:
++	rpi_cpufreq_fw = NULL;
++	return ret;
++}
++
++static void rpi_acpi_cpufreq_remove(struct auxiliary_device *adev)
++{
++	cpufreq_unregister_driver(&rpi_acpi_cpufreq_driver);
++	rpi_cpufreq_fw = NULL;
++}
++
++static const struct auxiliary_device_id rpi_acpi_cpufreq_ids[] = {
++	{ .name = "raspberrypi_acpi.cpufreq" },
++	{ }
++};
++MODULE_DEVICE_TABLE(auxiliary, rpi_acpi_cpufreq_ids);
++
++static struct auxiliary_driver rpi_acpi_cpufreq_aux_driver = {
++	.probe = rpi_acpi_cpufreq_probe,
++	.remove = rpi_acpi_cpufreq_remove,
++	.id_table = rpi_acpi_cpufreq_ids,
++};
++module_auxiliary_driver(rpi_acpi_cpufreq_aux_driver);
++
++MODULE_DESCRIPTION("Raspberry Pi cpufreq driver on ACPI systems");
++MODULE_IMPORT_NS("RASPBERRYPI_ACPI");
++MODULE_LICENSE("GPL");
++
++#ifdef CONFIG_ARM_RASPBERRYPI_ACPI_CPUFREQ_KUNIT_TEST
++#include "raspberrypi-acpi-cpufreq-test.c"
++#endif
+-- 
+2.56.1
+

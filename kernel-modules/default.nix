@@ -6,5 +6,5 @@ map (f: kernelPackages.callPackage f { }) [
   ./macb-acpi.nix
   ./pinctrl-rp1-acpi.nix
   ./v3d-acpi.nix
-  ./rpi5-cpufreq.nix
+  ./raspberrypi-acpi.nix
 ]

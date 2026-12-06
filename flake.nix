@@ -124,6 +124,26 @@
                   [ "$status" = 0 ] && touch $out
                 '';
 
+            # The built-in kernel changes the module adds through
+            # boot.kernelPatches must apply to the flake's kernel; a flake
+            # update that breaks them fails here, before a host rebuilds.
+            acpi-kernel-patches-apply =
+              pkgs.runCommand "acpi-kernel-patches-apply"
+                {
+                  nativeBuildInputs = [ pkgs.patch ];
+                  src = pkgs.linuxPackages_latest.kernel.src;
+                }
+                ''
+                  set -- ${./kernel-modules}/acpi-scan/*.patch
+                  [ -e "$1" ] || { echo "no patches in kernel-modules/acpi-scan" >&2; exit 1; }
+                  mkdir src
+                  tar -xf $src -C src --strip-components=1 --wildcards '*/drivers/acpi/'
+                  for p in "$@"; do
+                    patch -d src -p1 --dry-run --forward < "$p"
+                  done
+                  touch $out
+                '';
+
             # The ACPI table checker itself, against an iasl-compiled fixture.
             acpi-check-unit =
               pkgs.runCommand "acpi-check-unit"

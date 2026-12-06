@@ -1,1 +1,0 @@
-obj-m += rpi5-cpufreq.o
