@@ -1,4 +1,5 @@
 {
+  lib,
   stdenv,
   kernel,
   kernelModuleMakeFlags,
@@ -14,7 +15,8 @@ stdenv.mkDerivation {
 
   inherit (kernel) src;
 
-  patches = [ ./0001-net-macb-support-ACPI-enumerated-devices.patch ];
+  # The macb part of the rpi5-acpi series (kernel-modules/README.md), in order.
+  patches = lib.filesystem.listFilesRecursive ./macb;
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
 

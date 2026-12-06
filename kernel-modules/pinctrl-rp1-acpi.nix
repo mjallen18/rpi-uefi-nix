@@ -1,4 +1,5 @@
 {
+  lib,
   stdenv,
   kernel,
   kernelModuleMakeFlags,
@@ -14,7 +15,8 @@ stdenv.mkDerivation {
 
   inherit (kernel) src;
 
-  patches = [ ./0002-pinctrl-rp1-support-ACPI-enumerated-devices.patch ];
+  # The pinctrl-rp1 part of the rpi5-acpi series (kernel-modules/README.md), in order.
+  patches = lib.filesystem.listFilesRecursive ./pinctrl-rp1;
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
 

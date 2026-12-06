@@ -1,4 +1,5 @@
 {
+  lib,
   stdenv,
   kernel,
   kernelModuleMakeFlags,
@@ -16,7 +17,8 @@ stdenv.mkDerivation {
 
   inherit (kernel) src;
 
-  patches = [ ./0003-drm-v3d-support-ACPI-enumerated-devices.patch ];
+  # The v3d part of the rpi5-acpi series (kernel-modules/README.md), in order.
+  patches = lib.filesystem.listFilesRecursive ./v3d;
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
 
