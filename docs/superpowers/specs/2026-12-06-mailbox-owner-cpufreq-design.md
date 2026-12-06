@@ -77,7 +77,9 @@ not submitted.
   appended after the 11 project-1 commits. Same authorship and sign-off rules
   (author Matt Jallen, `Assisted-by: Claude`, the user signs with
   `git rebase --signoff`).
-- pi5 keeps out-of-tree modules under `updates/`; no full kernel rebuild.
+- Drivers stay out-of-tree modules under `updates/`. The one built-in
+  change (`scan.c`) is applied as a kernel patch; pi5 already compiles its
+  kernel.
 - The user pushes to GitHub.
 
 ## Approaches
@@ -224,12 +226,19 @@ The user chose B.
   the region. Linux records `_DEP` but honours it only for supplier IDs in
   `acpi_honor_dep_ids` (`drivers/acpi/scan.c:924`).
 - Kernel series: one commit adding `RPI1012` to `acpi_honor_dep_ids`. This
-  is what `_DEP` exists for and what upstream would expect.
-- pi5 runs modules only, so it won't have that commit. The NixOS module adds
-  a stand-in: a one-shot unit that sets the system clock from `/dev/rtc0`
-  once the owner driver has bound (skipped if the kernel already did it),
-  plus the owner driver and `acpi_tad` in `boot.initrd.availableKernelModules`
-  so the clock is set early. (See the open question below.)
+  is what `_DEP` exists for and what upstream would expect. The owner calls
+  `acpi_dev_clear_dependencies()` after the handoff (above), `RTC0` is then
+  enumerated, `acpi_tad` autoloads, registers `rtc0`, and the RTC core sets
+  the system clock. No userspace step.
+- Decided with the user: pi5 runs that commit. Its kernel is already built
+  from source on every update (16K pages, in nix-config's `pi5.nix`), so
+  the flake module adds the patch through `boot.kernelPatches` when
+  `acpi.enable` is set, at no extra rebuild cost there. The owner and
+  cpufreq drivers stay out-of-tree modules like project 1's.
+- The owner driver and `acpi_tad` go in the module's
+  `boot.initrd.availableKernelModules` so the clock is set early. nix-config's
+  `pi5.nix` overrides that list (`mkOverride 40`), so the same two names are
+  added there in a follow-up nix-config change.
 
 ### Flake
 
@@ -242,7 +251,9 @@ The user chose B.
   still build (the drivers are ACPI-only, so they compile out or depend on
   `ACPI`).
 - `modules/default.nix`: description no longer mentions the old cpufreq
-  driver; boot clock stand-in as above.
+  driver; adds the `scan.c` patch (exported from the series) to
+  `boot.kernelPatches` and the two initrd modules, as above. The
+  `kernel-patches-checkpatch` check covers that patch too.
 - The flake update ships firmware and modules together (the installer
   writes the firmware on every switch). Older generations in the boot menu
   then boot the new firmware with their old modules: they lose the RTC
@@ -260,8 +271,8 @@ The user chose B.
 - On pi5:
   - `rpi-uefi-report` with 0 failed.
   - `/sys/class/rtc/` has only `acpi-tad`; no `rtc-efi` platform device.
-  - `dmesg` shows the handoff succeeding and the clock set at boot (stand-in
-    or kernel).
+  - `dmesg` shows the handoff succeeding and the RTC core setting the
+    system clock from `rtc0` (acpi-tad) at boot.
   - Race test: `hwclock -r` in a loop (≥ 2000 reads) while a load generator
     forces frequency changes (e.g. alternating `stress-ng` bursts under
     `schedutil`, or toggling `scaling_max_freq`); 0 failures. Before the
@@ -274,25 +285,14 @@ The user chose B.
     rate; `schedutil` scaling under load.
   - Clean `dmesg` from the new drivers.
 
-## Open questions for the user
+## Decided with the user (2026-12-06)
 
-- **No RTC for kernels without the owner.** The firmware clears the time
-  services for every non-Windows ACPI boot at ExitBootServices, before it
-  can know whether the kernel will take ownership. A kernel without the
-  owner driver (a generic distro ISO, an older generation, a failed module
-  load, a BSD) then has no RTC and relies on NTP; it still boots. The
-  alternative is to leave the table alone: `rtc-efi` stays `rtc0` and sets
-  the clock at boot (before the handoff), but after the handoff every read
-  or write through it fails, `hwclock` fails by default (`/dev/rtc` →
-  `rtc0`), and `acpi-tad` is a second RTC that works. Recommendation: clear
-  them; one working RTC, and the cost falls on configurations without
-  NTP and without our module.
-- **The `_DEP` commit and pi5.** The series carries the `scan.c` change, but
-  pi5 runs modules only, so that commit would be build-checked but never run
-  on hardware; pi5 relies on the userspace stand-in instead. The
-  alternative is applying that one commit through `boot.kernelPatches`, a
-  full kernel rebuild on every kernel bump. Recommendation: stand-in, and
-  note in STATUS that the `_DEP` commit is untested on hardware.
+- The firmware clears the time services for every non-Windows ACPI boot.
+  Kernels without the owner driver (generic ISOs, older generations, a failed
+  module load, a BSD) have no RTC and rely on NTP; they still boot. One
+  working RTC is worth that.
+- pi5 runs the `_DEP` commit (its kernel is compiled anyway); no userspace
+  stand-in.
 
 ## Left to the builder
 
@@ -300,7 +300,4 @@ The user chose B.
 - IRQ versus polled replies; the busy-retry count for function 2; timeouts.
 - How the RTC buffer conversion is structured (mainline `rtc_time64_to_tm`
   and friends are the expected tools).
-- The exact form of the boot clock stand-in (a systemd unit with a udev
-  trigger, or a path unit on `/dev/rtc0`), as long as it doesn't step a
-  clock the kernel already set.
 - The load generator for the race test.
