@@ -2,7 +2,9 @@
 # Check every commit of the rpi5-acpi kernel series the way a maintainer
 # would: checkpatch --strict on the commit, then W=1 C=2 (sparse) arm64
 # builds of the three drivers it touches, once with ACPI and once without.
-# A build may not add a compiler or sparse warning the base doesn't have.
+# A build may not add a compiler or sparse warning the base doesn't have, nor
+# a reference to a symbol the kernel doesn't export to modules (what modpost
+# would reject; these builds stop before modpost).
 #
 #   dev/kernel-check.sh [linux-tree] [base]   (defaults ~/Projects/linux v7.3.7)
 #
@@ -22,6 +24,7 @@ fi
 work=${XDG_CACHE_HOME:-$HOME/.cache}/rpi5-acpi-check
 wt=$work/src
 targets=(drivers/net/ethernet/cadence/ drivers/pinctrl/pinctrl-rp1.o drivers/gpu/drm/v3d/)
+modules=(drivers/net/ethernet/cadence/macb.o drivers/pinctrl/pinctrl-rp1.o drivers/gpu/drm/v3d/v3d.o)
 configs=(acpi noacpi)
 jobs=$(nproc)
 status=0
@@ -64,9 +67,17 @@ warnings() { # config sha -> stdout; returns non-zero if the build fails
   if ! kmake "$cfg" W=1 C=2 "${targets[@]}" >"$log" 2>&1; then
     return 1
   fi
-  grep -E ':[0-9]+:([0-9]+:)? (warning|error):' "$log" |
-    sed -E 's|^.*(drivers/\|include/\|arch/)|\1|; s/:[0-9]+:([0-9]+:)? /: /' |
-    sort
+  {
+    grep -E ':[0-9]+:([0-9]+:)? (warning|error):' "$log" |
+      sed -E 's|^.*(drivers/\|include/\|arch/)|\1|; s/:[0-9]+:([0-9]+:)? /: /'
+    git -C "$wt" grep -h -o -E \
+      'EXPORT_SYMBOL(_GPL|_NS|_NS_GPL|_FOR_MODULES|_GPL_FOR_MODULES)?\(\s*\w+' |
+      sed -E 's/.*\(\s*//' | sort -u >"$work/exports"
+    for m in "${modules[@]}"; do
+      "${CROSS_COMPILE}nm" -u "$work/$cfg/$m" | awk '{ print $2 }' | sort -u |
+        comm -23 - "$work/exports" | sed "s|^|$m: undefined symbol |"
+    done
+  } | sort
 }
 
 for cfg in "${configs[@]}"; do

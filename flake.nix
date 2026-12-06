@@ -92,7 +92,9 @@
 
             # The kernel patches the flake ships meet the kernel's own bar:
             # scripts/checkpatch.pl --strict from the flake kernel's source,
-            # no errors, warnings or checks, Signed-off-by included.
+            # no errors, warnings or checks, Signed-off-by included. Commit
+            # ids (Fixes:) need a kernel git tree; dev/kernel-check.sh checks
+            # those.
             kernel-patches-checkpatch =
               let
                 kernelSrc = pkgs.linuxPackages_latest.kernel.src;
@@ -110,7 +112,7 @@
                   tar -xf ${kernelSrc} -C src --strip-components=1 --wildcards '*/scripts/'
                   status=0
                   for p in ${./kernel-modules}/*/*.patch; do
-                    res=$(perl src/scripts/checkpatch.pl --strict --no-tree --show-types "$p" 2>&1 || true)
+                    res=$(perl src/scripts/checkpatch.pl --strict --no-tree --ignore UNKNOWN_COMMIT_ID --show-types "$p" 2>&1 || true)
                     if echo "$res" | grep -q '^total: 0 errors, 0 warnings, 0 checks'; then
                       echo "PASS $(basename "$p")"
                     else
