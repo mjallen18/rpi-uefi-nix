@@ -4,7 +4,13 @@
 # builds of the three drivers it touches, once with ACPI and once without.
 # A build may not add a compiler or sparse warning the base doesn't have, nor
 # a reference to a symbol the kernel doesn't export to modules (what modpost
-# would reject; these builds stop before modpost).
+# would reject; these builds stop before modpost). That check approximates
+# modpost from the EXPORT_SYMBOL* lines in the whole tree, so it misses exports
+# compiled out in this config and missing MODULE_IMPORT_NS; the flake's
+# acpi-kernel-modules check runs the real modpost on the last commit.
+#
+# warnings() runs in an `if` condition, where set -e is off: every step in it
+# has to return its failure explicitly.
 #
 #   dev/kernel-check.sh [linux-tree] [base]   (defaults ~/Projects/linux v7.3.7)
 #
@@ -47,19 +53,22 @@ configure() { # config
   local o=$work/$1
   [ -f "$o/.config" ] && return
   mkdir -p "$o"
-  kmake "$1" defconfig >/dev/null
-  "$wt/scripts/config" --file "$o/.config" -m MISC_RP1 -m PINCTRL_RP1 -m MACB -m DRM_V3D
-  [ "$1" = noacpi ] && "$wt/scripts/config" --file "$o/.config" -d ACPI
-  kmake "$1" olddefconfig >/dev/null
+  kmake "$1" defconfig >/dev/null || return 1
+  "$wt/scripts/config" --file "$o/.config" -m MISC_RP1 -m PINCTRL_RP1 -m MACB -m DRM_V3D || return 1
+  if [ "$1" = noacpi ]; then
+    "$wt/scripts/config" --file "$o/.config" -d ACPI || return 1
+  fi
+  kmake "$1" olddefconfig >/dev/null || return 1
 }
 
 # Warnings of one build, without line numbers so moved code still matches,
 # one line per occurrence (sorted, so comm(1) compares them as multisets).
 warnings() { # config sha -> stdout; returns non-zero if the build fails
   local cfg=$1 log=$work/$1-$2.log
-  git -C "$wt" checkout -q --detach "$2"
-  configure "$cfg"
-  kmake "$cfg" modules_prepare >/dev/null 2>&1
+  git -C "$wt" checkout -q --detach "$2" || return 1
+  [ "$(git -C "$wt" rev-parse HEAD)" = "$(git -C "$wt" rev-parse "$2^{commit}")" ] || return 1
+  configure "$cfg" || return 1
+  kmake "$cfg" modules_prepare >/dev/null 2>&1 || return 1
   # Remove the objects so every file is compiled and checked again.
   for t in "${targets[@]}"; do
     find "$work/$cfg/${t%%.o}"* -name '*.o' -delete 2>/dev/null || true
