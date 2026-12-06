@@ -267,6 +267,8 @@
             elfutils
             pkg-config
             ncurses
+            # KUnit runs the series' tests in an arm64 VM.
+            qemu
           ];
           CROSS_COMPILE = (targetPkgs pkgs).stdenv.cc.targetPrefix;
         };
