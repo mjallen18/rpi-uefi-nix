@@ -17,6 +17,7 @@ The patches are one series, developed as a kernel branch and exported with
 `git format-patch`. Don't edit the `.patch` files by hand.
 
 - Tree: `~/Projects/linux` (linux-stable), branch `rpi5-acpi`
+- Exported from: `d0dde65f962f` (10 patches)
 - Base: `v7.3.7`, the mainline tag the flake's `linuxPackages_latest` is
   built from. When nixpkgs moves to a new tag, rebase the branch onto it.
 

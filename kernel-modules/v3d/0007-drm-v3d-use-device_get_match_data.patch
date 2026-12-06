@@ -1,0 +1,43 @@
+From d71cc4ef36b07e9c27f296f65cb05eb78e15e8d1 Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Sat, 5 Dec 2026 18:58:20 -0600
+Subject: [PATCH 07/10] drm/v3d: use device_get_match_data()
+
+of_device_get_match_data() only finds the match data of a devicetree
+node, so a V3D that firmware describes another way, such as an ACPI
+PRP0001 node carrying the "brcm,2712-v3d" compatible, gets none and
+probes as an unknown version.
+
+Use device_get_match_data(), which looks up the same of_match_table
+for both. No functional change on devicetree systems.
+
+Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
+---
+ drivers/gpu/drm/v3d/v3d_drv.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/drm/v3d/v3d_drv.c b/drivers/gpu/drm/v3d/v3d_drv.c
+index 8d914dbc3..e2baae83b 100644
+--- a/drivers/gpu/drm/v3d/v3d_drv.c
++++ b/drivers/gpu/drm/v3d/v3d_drv.c
+@@ -24,6 +24,7 @@
+ #include <linux/of.h>
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
++#include <linux/property.h>
+ #include <linux/sched/clock.h>
+ #include <linux/reset.h>
+ 
+@@ -328,7 +329,7 @@ static int v3d_platform_drm_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, drm);
+ 
+-	gen = (uintptr_t)of_device_get_match_data(dev);
++	gen = (uintptr_t)device_get_match_data(dev);
+ 	v3d->ver = gen;
+ 
+ 	ret = map_regs(v3d, &v3d->hub_regs, "hub");
+-- 
+2.56.1
+

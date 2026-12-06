@@ -1,0 +1,99 @@
+From 01b399e99d41f8afdcecd47aa1da5abe11acccec Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Sat, 5 Dec 2026 18:58:42 -0600
+Subject: [PATCH 08/10] drm/v3d: map registers by index when firmware gives no
+ names
+
+V3D looks its register blocks up by name, from "reg-names". Firmware
+that has no way to name them, such as ACPI, can't describe the GPU in
+a form the driver accepts, even though the binding fixes their order
+for each compatible: hub, core0, then sms (2712) or gca (7268).
+
+Without a "reg-names" property, map the hub, core0, sms and gca blocks
+by their place in that order. The bridge is still looked up by name
+only: its place differs between the compatibles that have one, and
+the others have none.
+
+The binding requires "reg-names", so devicetree systems keep looking
+the blocks up by name. No functional change for them.
+
+Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
+---
+ drivers/gpu/drm/v3d/v3d_drv.c | 31 ++++++++++++++++++++++---------
+ 1 file changed, 22 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/gpu/drm/v3d/v3d_drv.c b/drivers/gpu/drm/v3d/v3d_drv.c
+index e2baae83b..05a340eff 100644
+--- a/drivers/gpu/drm/v3d/v3d_drv.c
++++ b/drivers/gpu/drm/v3d/v3d_drv.c
+@@ -303,10 +303,21 @@ static const struct of_device_id v3d_of_match[] = {
+ };
+ MODULE_DEVICE_TABLE(of, v3d_of_match);
+ 
++/*
++ * Register blocks are looked up by name. Firmware that can't name them, such
++ * as ACPI, has no "reg-names" and lists them in the binding's order instead:
++ * hub, core0, then sms or gca. @index is the block's place in that order.
++ */
+ static int
+-map_regs(struct v3d_dev *v3d, void __iomem **regs, const char *name)
++map_regs(struct v3d_dev *v3d, void __iomem **regs, const char *name,
++	 unsigned int index)
+ {
+-	*regs = devm_platform_ioremap_resource_byname(v3d_to_pdev(v3d), name);
++	struct platform_device *pdev = v3d_to_pdev(v3d);
++
++	if (device_property_present(&pdev->dev, "reg-names"))
++		*regs = devm_platform_ioremap_resource_byname(pdev, name);
++	else
++		*regs = devm_platform_ioremap_resource(pdev, index);
+ 	return PTR_ERR_OR_ZERO(*regs);
+ }
+ 
+@@ -332,22 +343,22 @@ static int v3d_platform_drm_probe(struct platform_device *pdev)
+ 	gen = (uintptr_t)device_get_match_data(dev);
+ 	v3d->ver = gen;
+ 
+-	ret = map_regs(v3d, &v3d->hub_regs, "hub");
++	ret = map_regs(v3d, &v3d->hub_regs, "hub", 0);
+ 	if (ret)
+ 		return ret;
+ 
+-	ret = map_regs(v3d, &v3d->core_regs[0], "core0");
++	ret = map_regs(v3d, &v3d->core_regs[0], "core0", 1);
+ 	if (ret)
+ 		return ret;
+ 
+ 	if (v3d->ver >= V3D_GEN_71) {
+-		ret = map_regs(v3d, &v3d->sms_regs, "sms");
++		ret = map_regs(v3d, &v3d->sms_regs, "sms", 2);
+ 		if (ret)
+ 			return ret;
+ 	}
+ 
+ 	if (v3d->ver < V3D_GEN_41) {
+-		ret = map_regs(v3d, &v3d->gca_regs, "gca");
++		ret = map_regs(v3d, &v3d->gca_regs, "gca", 2);
+ 		if (ret)
+ 			return ret;
+ 	}
+@@ -358,10 +369,12 @@ static int v3d_platform_drm_probe(struct platform_device *pdev)
+ 				     "Failed to get reset control\n");
+ 
+ 	if (!v3d->reset) {
+-		ret = map_regs(v3d, &v3d->bridge_regs, "bridge");
+-		if (ret) {
++		/* The bridge has no fixed place in the list, only a name. */
++		v3d->bridge_regs = devm_platform_ioremap_resource_byname(pdev,
++									 "bridge");
++		if (IS_ERR(v3d->bridge_regs)) {
+ 			dev_err(dev, "Failed to get bridge registers\n");
+-			return ret;
++			return PTR_ERR(v3d->bridge_regs);
+ 		}
+ 	}
+ 
+-- 
+2.56.1
+

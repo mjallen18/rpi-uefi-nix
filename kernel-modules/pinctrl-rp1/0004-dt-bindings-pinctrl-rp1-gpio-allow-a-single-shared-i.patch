@@ -1,0 +1,49 @@
+From 6e1fef6f0dabba5dd0e01610c80c480a65805b2c Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Sat, 5 Dec 2026 18:50:11 -0600
+Subject: [PATCH 04/10] dt-bindings: pinctrl: rp1-gpio: allow a single shared
+ interrupt
+
+RP1 raises one interrupt per GPIO bank, which its interrupt controller
+delivers on separate lines. A host can also route all of RP1's
+interrupts to a single line shared with RP1's other functions, as
+the Raspberry Pi 5 does when its firmware doesn't hand RP1's interrupt
+controller to the OS. The GPIO controller then has one interrupt for
+all three banks.
+
+Allow either one interrupt per bank, as before, or a single interrupt
+shared by all banks.
+
+Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
+---
+ .../bindings/pinctrl/raspberrypi,rp1-gpio.yaml      | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/pinctrl/raspberrypi,rp1-gpio.yaml b/Documentation/devicetree/bindings/pinctrl/raspberrypi,rp1-gpio.yaml
+index af6fbbd4f..5b85b0da4 100644
+--- a/Documentation/devicetree/bindings/pinctrl/raspberrypi,rp1-gpio.yaml
++++ b/Documentation/devicetree/bindings/pinctrl/raspberrypi,rp1-gpio.yaml
+@@ -37,8 +37,17 @@ properties:
+     maxItems: 54
+ 
+   interrupts:
+-    maxItems: 3
+-    description: One interrupt specifier for each one of the 3 pin banks.
++    oneOf:
++      - items:
++          - description: Bank 0 interrupt
++          - description: Bank 1 interrupt
++          - description: Bank 2 interrupt
++      - items:
++          - description:
++              One interrupt shared by all 3 pin banks, and possibly by other
++              RP1 functions, for hosts that route RP1's interrupts to a single
++              line. The driver then reads each bank's status to find the
++              pins that fired.
+ 
+   '#interrupt-cells':
+     description:
+-- 
+2.56.1
+

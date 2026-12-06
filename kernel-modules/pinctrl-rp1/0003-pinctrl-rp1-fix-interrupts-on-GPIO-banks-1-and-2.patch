@@ -1,0 +1,47 @@
+From 76ec2467d55b3ce63effdec1aad3eeda6d0b4284 Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Sat, 5 Dec 2026 18:48:05 -0600
+Subject: [PATCH 03/10] pinctrl: rp1: fix interrupts on GPIO banks 1 and 2
+
+The chained handler turns a bit of a bank's interrupt status register
+into a GPIO with the wrong base. It looks up the interrupt mapping at
+bank->gpio_offset + bit, but gpio_offset is the bank's register offset
+(0x4000 and 0x8000 for banks 1 and 2), not its first GPIO; and it acks
+the interrupt on pc->pins[bit], which is a pin of bank 0.
+
+Bank 0 (GPIO 0-27, the 40-pin header on the Raspberry Pi 5) works
+because both bases are 0 there. On banks 1 and 2 (GPIO 28-53) the
+interrupt is never delivered, and the line of the bank 0 pin with the
+same bit number is reset instead of the one that fired.
+
+Use bank->min_gpio + bit for both.
+
+Fixes: 4732f079cd19 ("pinctrl: rp1: Implement RaspberryPi RP1 gpio support")
+Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
+---
+ drivers/pinctrl/pinctrl-rp1.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/pinctrl/pinctrl-rp1.c b/drivers/pinctrl/pinctrl-rp1.c
+index dd0e85c2c..39fc3ab80 100644
+--- a/drivers/pinctrl/pinctrl-rp1.c
++++ b/drivers/pinctrl/pinctrl-rp1.c
+@@ -879,11 +879,12 @@ static void rp1_gpio_irq_handler(struct irq_desc *desc)
+ 
+ 	ints = readl(pc->gpio_base + bank->ints_offset);
+ 	for_each_set_bit(bit_pos, &ints, 32) {
+-		struct rp1_pin_info *pin = rp1_get_pin(chip, bit_pos);
++		unsigned int gpio = bank->min_gpio + bit_pos;
++		struct rp1_pin_info *pin = rp1_get_pin(chip, gpio);
+ 
+ 		regmap_field_write(pin->gpio[RP1_GPIO_CTRL_IRQRESET_SET], 1);
+ 		generic_handle_irq(irq_find_mapping(pc->gpio_chip.irq.domain,
+-						    bank->gpio_offset + bit_pos));
++						    gpio));
+ 	}
+ 
+ 	chained_irq_exit(host_chip, desc);
+-- 
+2.56.1
+

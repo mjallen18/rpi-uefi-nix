@@ -20,11 +20,13 @@ stdenv.mkDerivation {
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
 
-  # Only the driver and the private pinctrl headers it includes are needed.
+  # Only the driver and the private pinctrl headers it includes are needed,
+  # plus the binding the series also changes, so that every patch applies.
   unpackPhase = ''
     runHook preUnpack
     mkdir source
     tar -xf $src -C source --strip-components=1 --wildcards \
+      '*/Documentation/devicetree/bindings/pinctrl/raspberrypi,rp1-gpio.yaml' \
       '*/drivers/pinctrl/pinctrl-rp1.c' \
       '*/drivers/pinctrl/pinmux.h' \
       '*/drivers/pinctrl/pinconf.h' \

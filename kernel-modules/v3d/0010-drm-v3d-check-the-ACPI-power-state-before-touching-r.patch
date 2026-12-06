@@ -1,0 +1,93 @@
+From d0dde65f962f92faf966c2e56c772e11d3de0815 Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Sat, 5 Dec 2026 18:59:44 -0600
+Subject: [PATCH 10/10] drm/v3d: check the ACPI power state before touching
+ registers
+
+Under ACPI, runtime resume powers V3D up through its _PS0 method. _PS0
+can't report failure, so when the firmware doesn't manage to power the
+GPU (the power controller didn't acknowledge it in time), ACPI still
+records D0 and v3d_power_resume() goes on to access registers of an
+unpowered block, which stalls the bus.
+
+Read the state back with acpi_device_update_power(), which evaluates
+_PSC, and fail the resume with -EIO unless the device is in D0.
+
+This is the one place that has to know about ACPI. With a devicetree,
+the power domain driver reports a failed power-up itself before the
+driver's resume runs, and there is no firmware-neutral way to ask the
+firmware for the state it actually reached.
+
+Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
+---
+ drivers/gpu/drm/v3d/v3d_power.c | 39 +++++++++++++++++++++++++++++++++
+ 1 file changed, 39 insertions(+)
+
+diff --git a/drivers/gpu/drm/v3d/v3d_power.c b/drivers/gpu/drm/v3d/v3d_power.c
+index f608e6d55..e2c1af3e3 100644
+--- a/drivers/gpu/drm/v3d/v3d_power.c
++++ b/drivers/gpu/drm/v3d/v3d_power.c
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0+
+ /* Copyright (C) 2026 Raspberry Pi */
+ 
++#include <linux/acpi.h>
+ #include <linux/clk.h>
+ 
+ #include <drm/drm_print.h>
+@@ -8,6 +9,40 @@
+ #include "v3d_drv.h"
+ #include "v3d_regs.h"
+ 
++#ifdef CONFIG_ACPI
++/*
++ * _PS0 can't report failure: if the firmware fails to power V3D up, ACPI
++ * still records D0, and the first register access stalls the bus. Read the
++ * state back through _PSC before touching the hardware.
++ */
++static int
++v3d_acpi_check_power(struct device *dev)
++{
++	struct acpi_device *adev = ACPI_COMPANION(dev);
++	int state, ret;
++
++	if (!adev)
++		return 0;
++
++	ret = acpi_device_update_power(adev, &state);
++	if (ret)
++		return ret;
++
++	if (state != ACPI_STATE_D0) {
++		dev_err(dev, "firmware failed to power up V3D (D%d)\n", state);
++		return -EIO;
++	}
++
++	return 0;
++}
++#else
++static inline int
++v3d_acpi_check_power(struct device *dev)
++{
++	return 0;
++}
++#endif
++
+ static int
+ v3d_resume_sms(struct v3d_dev *v3d)
+ {
+@@ -80,6 +115,10 @@ int v3d_power_resume(struct device *dev)
+ 	struct v3d_dev *v3d = to_v3d_dev(drm);
+ 	int ret;
+ 
++	ret = v3d_acpi_check_power(dev);
++	if (ret)
++		return ret;
++
+ 	ret = clk_prepare_enable(v3d->clk);
+ 	if (ret)
+ 		return ret;
+-- 
+2.56.1
+

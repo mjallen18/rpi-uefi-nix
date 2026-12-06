@@ -1,0 +1,99 @@
+From d43b8203a4d8509dd714379d8b7bf58df9d64aab Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Sat, 5 Dec 2026 18:44:59 -0600
+Subject: [PATCH 02/10] net: macb: probe without clocks when firmware describes
+ none
+
+Firmware that keeps the clocks to itself, such as ACPI on the
+Raspberry Pi 5 (RP1), enables the controller's clocks before handing
+over and describes none of them. macb requires "pclk" and "hclk", so
+probe fails with "failed to get pclk".
+
+Get both with devm_clk_get_optional() when there is no platform data.
+A device whose firmware describes no clocks gets NULL, which the clock
+API treats as a running clock; a clock that is described but not
+available yet still fails probe or defers it, as before. Platform data
+without clocks is still an error.
+
+Two things depend on the pclk rate:
+
+ - The MDC divider. clk_get_rate(NULL) is 0, which would select the
+   smallest divider, the fastest management clock. Without a pclk,
+   program the largest divider instead (224 on GEM, 64 on MACB). It
+   keeps MDC within the 2.5 MHz IEEE 802.3 allows for any pclk up to
+   560 MHz (GEM) or 160 MHz (MACB); on RP1's 200 MHz bus clock it gives
+   about 0.9 MHz. MDIO only polls the PHY, so the speed doesn't matter.
+
+ - The PTP increment, derived from tsu_clk or, failing that, pclk.
+   With neither rate known, timestamps would run at the wrong speed, so
+   don't offer hardware timestamping without them.
+
+Devices that do describe pclk take the same paths as before: the
+divider ladder and the PTP setup are unchanged.
+
+Assisted-by: Claude sparse
+Signed-off-by: Matt Jallen <jalle008@proton.me>
+---
+ drivers/net/ethernet/cadence/macb_main.c | 26 ++++++++++++++++++++----
+ 1 file changed, 22 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/net/ethernet/cadence/macb_main.c b/drivers/net/ethernet/cadence/macb_main.c
+index 8faea55de..09c995832 100644
+--- a/drivers/net/ethernet/cadence/macb_main.c
++++ b/drivers/net/ethernet/cadence/macb_main.c
+@@ -2918,6 +2918,15 @@ static u32 macb_mdc_clk_div(struct macb *bp)
+ 	u32 config;
+ 	unsigned long pclk_hz;
+ 
++	/* Without a pclk the rate is unknown. The largest divider keeps MDC
++	 * within the 2.5 MHz that IEEE 802.3 allows for any pclk up to 560 MHz
++	 * (GEM) or 160 MHz (MACB); MDIO only polls the PHY, so the slower
++	 * management clock costs nothing that matters.
++	 */
++	if (!bp->pclk)
++		return macb_is_gem(bp) ? GEM_BF(CLK, GEM_CLK_DIV224) :
++					 MACB_BF(CLK, MACB_CLK_DIV64);
++
+ 	if (macb_is_gem(bp))
+ 		return gem_mdc_clk_div(bp);
+ 
+@@ -4582,6 +4591,12 @@ static void macb_configure_caps(struct macb *bp,
+ 
+ 	bp->caps = dt_conf->caps;
+ 
++	/* The PTP increment is derived from the tsu_clk or pclk rate. With
++	 * neither, timestamps would run at an unknown rate: don't offer them.
++	 */
++	if (!bp->pclk && !bp->tsu_clk)
++		bp->caps &= ~MACB_CAPS_GEM_HAS_PTP;
++
+ 	if (!dt_conf->usrio)
+ 		bp->caps |= MACB_CAPS_USRIO_DISABLED;
+ 
+@@ -4666,16 +4681,19 @@ static int macb_clk_init_dflt(struct platform_device *pdev, struct clk **pclk,
+ 		*pclk = pdata->pclk;
+ 		*hclk = pdata->hclk;
+ 	} else {
+-		*pclk = devm_clk_get(&pdev->dev, "pclk");
+-		*hclk = devm_clk_get(&pdev->dev, "hclk");
++		/* Firmware that keeps the clocks to itself, such as ACPI,
++		 * describes none; they are running when the OS takes over.
++		 */
++		*pclk = devm_clk_get_optional(&pdev->dev, "pclk");
++		*hclk = devm_clk_get_optional(&pdev->dev, "hclk");
+ 	}
+ 
+-	if (IS_ERR_OR_NULL(*pclk))
++	if (IS_ERR(*pclk) || (pdata && !*pclk))
+ 		return dev_err_probe(&pdev->dev,
+ 				     IS_ERR(*pclk) ? PTR_ERR(*pclk) : -ENODEV,
+ 				     "failed to get pclk\n");
+ 
+-	if (IS_ERR_OR_NULL(*hclk))
++	if (IS_ERR(*hclk) || (pdata && !*hclk))
+ 		return dev_err_probe(&pdev->dev,
+ 				     IS_ERR(*hclk) ? PTR_ERR(*hclk) : -ENODEV,
+ 				     "failed to get hclk\n");
+-- 
+2.56.1
+
