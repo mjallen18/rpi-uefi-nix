@@ -175,7 +175,7 @@ elif (cd "$wt" && python3 tools/testing/kunit/kunit.py run --arch=arm64 \
   --cross_compile="$CROSS_COMPILE" --build_dir="$work/kunit" --jobs="$jobs" \
   --kconfig_add CONFIG_EFI=y --kconfig_add CONFIG_ACPI=y \
   --kconfig_add CONFIG_COMPILE_TEST=y --kconfig_add CONFIG_GCC_PLUGINS=n \
-  --kconfig_add CONFIG_CMA=y \
+  --kconfig_add CONFIG_CMA=y --kconfig_add CONFIG_CPU_FREQ=y \
   "${kadd[@]}" 'raspberrypi-acpi*') >"$work/kunit.log" 2>&1; then
   report PASS "$short" kunit
 else
