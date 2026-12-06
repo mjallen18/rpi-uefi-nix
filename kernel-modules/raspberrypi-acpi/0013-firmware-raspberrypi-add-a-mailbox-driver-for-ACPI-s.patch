@@ -1,4 +1,4 @@
-From becb3925c33daadbb6493b4dbd35a193f349f20b Mon Sep 17 00:00:00 2001
+From dede7973015d2c5d0fd629e7bac2c043b9d738e9 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sun, 6 Dec 2026 01:16:29 -0600
 Subject: [PATCH 13/15] firmware: raspberrypi: add a mailbox driver for ACPI
@@ -39,10 +39,10 @@ Assisted-by: Claude
  MAINTAINERS                              |   7 +
  drivers/firmware/Kconfig                 |  28 ++
  drivers/firmware/Makefile                |   1 +
- drivers/firmware/raspberrypi-acpi-test.c | 215 +++++++++
- drivers/firmware/raspberrypi-acpi.c      | 571 +++++++++++++++++++++++
+ drivers/firmware/raspberrypi-acpi-test.c | 254 ++++++++++
+ drivers/firmware/raspberrypi-acpi.c      | 596 +++++++++++++++++++++++
  include/soc/bcm2835/raspberrypi-acpi.h   |  17 +
- 6 files changed, 839 insertions(+)
+ 6 files changed, 903 insertions(+)
  create mode 100644 drivers/firmware/raspberrypi-acpi-test.c
  create mode 100644 drivers/firmware/raspberrypi-acpi.c
  create mode 100644 include/soc/bcm2835/raspberrypi-acpi.h
@@ -118,10 +118,10 @@ index be46f1e1d..9386105d0 100644
  obj-$(CONFIG_SYSFB_SIMPLEFB)	+= sysfb_simplefb.o
 diff --git a/drivers/firmware/raspberrypi-acpi-test.c b/drivers/firmware/raspberrypi-acpi-test.c
 new file mode 100644
-index 000000000..8a9ae46c8
+index 000000000..4a9a14c25
 --- /dev/null
 +++ b/drivers/firmware/raspberrypi-acpi-test.c
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,254 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * KUnit tests for the Raspberry Pi firmware mailbox driver's conversions:
@@ -321,6 +321,44 @@ index 000000000..8a9ae46c8
 +	KUNIT_EXPECT_EQ(test, bus, 42);
 +}
 +
++static void buffer_bus(struct kunit *test)
++{
++	const struct rpi_acpi_window w = {
++		.cpu_base = 0, .vc_base = 0xc0000000, .size = 0x40000000,
++	};
++	u32 bus = 42;
++
++	/* No translation by the kernel: bus address from the window. */
++	KUNIT_EXPECT_EQ(test, rpi_acpi_buffer_bus(&w, 0x1000, 0x1000, 4096, &bus), 0);
++	KUNIT_EXPECT_EQ(test, bus, 0xc0001000);
++
++	/* The kernel translated through _DMA: same answer. */
++	bus = 42;
++	KUNIT_EXPECT_EQ(test, rpi_acpi_buffer_bus(&w, 0x1000, 0xc0001000, 4096, &bus), 0);
++	KUNIT_EXPECT_EQ(test, bus, 0xc0001000);
++
++	/* A page above the window, even where it looks like a VideoCore address. */
++	bus = 42;
++	KUNIT_EXPECT_EQ(test, rpi_acpi_buffer_bus(&w, 0xc0001000, 0xc0001000, 4096, &bus),
++			-ERANGE);
++	KUNIT_EXPECT_EQ(test, rpi_acpi_buffer_bus(&w, 0x40000000, 0x40000000, 4096, &bus),
++			-ERANGE);
++
++	/* A translation that disagrees with the window. */
++	KUNIT_EXPECT_EQ(test, rpi_acpi_buffer_bus(&w, 0x1000, 0x2000, 4096, &bus), -ERANGE);
++	KUNIT_EXPECT_EQ(test, bus, 42);
++
++	/* A window smaller than the buffer. */
++	{
++		const struct rpi_acpi_window tiny = {
++			.cpu_base = 0, .vc_base = 0xc0000000, .size = 0x1000,
++		};
++
++		KUNIT_EXPECT_EQ(test, rpi_acpi_buffer_bus(&tiny, 0, 0, 0x4000, &bus),
++				-ERANGE);
++	}
++}
++
 +static struct kunit_case rpi_acpi_cases[] = {
 +	KUNIT_CASE(rt_roundtrip),
 +	KUNIT_CASE(rt_rejects),
@@ -328,6 +366,7 @@ index 000000000..8a9ae46c8
 +	KUNIT_CASE(contract_ok),
 +	KUNIT_CASE(contract_rejects),
 +	KUNIT_CASE(bus_addr),
++	KUNIT_CASE(buffer_bus),
 +	{ }
 +};
 +
@@ -339,10 +378,10 @@ index 000000000..8a9ae46c8
 +kunit_test_suite(rpi_acpi_suite);
 diff --git a/drivers/firmware/raspberrypi-acpi.c b/drivers/firmware/raspberrypi-acpi.c
 new file mode 100644
-index 000000000..6bc99d1b4
+index 000000000..da54af677
 --- /dev/null
 +++ b/drivers/firmware/raspberrypi-acpi.c
-@@ -0,0 +1,571 @@
+@@ -0,0 +1,596 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Raspberry Pi firmware mailbox on ACPI systems
@@ -565,6 +604,28 @@ index 000000000..6bc99d1b4
 +	return 0;
 +}
 +
++/*
++ * The VideoCore address of a buffer at phys, mapped at dma. Always derived
++ * from the physical address, so a page outside the window is refused even
++ * when its address looks like a VideoCore one; a kernel that translated
++ * through _DMA has to agree with the window.
++ */
++static int rpi_acpi_buffer_bus(const struct rpi_acpi_window *w, phys_addr_t phys,
++			       dma_addr_t dma, size_t len, u32 *bus)
++{
++	u32 addr;
++	int ret;
++
++	ret = rpi_acpi_bus_addr(w, phys, len, &addr);
++	if (ret)
++		return ret;
++	if (dma != phys && dma != addr)
++		return -ERANGE;
++
++	*bus = addr;
++	return 0;
++}
++
 +static int rpi_acpi_transaction(struct rpi_acpi_fw *fw)
 +{
 +	u32 stat, msg;
@@ -739,6 +800,15 @@ index 000000000..6bc99d1b4
 +
 +	acpi_remove_address_space_handler(fw->handle, RPI_ACPI_RTC_SPACE,
 +					  rpi_acpi_rtc_region);
++
++	/*
++	 * ACPICA doesn't wait for a region access already in the handler.
++	 * Let its transaction finish before the buffer goes, and refuse any
++	 * after.
++	 */
++	mutex_lock(&fw->lock);
++	fw->owned = false;
++	mutex_unlock(&fw->lock);
 +}
 +
 +static void rpi_acpi_free_buffer(void *data)
@@ -752,9 +822,7 @@ index 000000000..6bc99d1b4
 +/*
 + * The request buffer has to be inside the firmware's DMA window (the first
 + * GiB). The DMA zone spans 4 GiB here, so take the lowest free page:
-+ * alloc_contig_pages() scans a zone upwards from its start. If the kernel
-+ * translated the mapping through the window itself, use its address;
-+ * otherwise translate the physical address with the window from _DSM.
++ * alloc_contig_pages() scans a zone upwards from its start.
 + */
 +static int rpi_acpi_alloc_buffer(struct rpi_acpi_fw *fw)
 +{
@@ -774,17 +842,13 @@ index 000000000..6bc99d1b4
 +		return ret;
 +	}
 +
-+	if (fw->dma >= w->vc_base && fw->dma - w->vc_base <= w->size - PAGE_SIZE) {
-+		fw->bus = fw->dma;
-+	} else {
-+		ret = rpi_acpi_bus_addr(w, page_to_phys(fw->page), PAGE_SIZE,
-+					&fw->bus);
-+		if (ret) {
-+			dev_err(fw->dev, "no page inside the firmware's DMA window (got %pa)\n",
-+				&fw->dma);
-+			rpi_acpi_free_buffer(fw);
-+			return ret;
-+		}
++	ret = rpi_acpi_buffer_bus(w, page_to_phys(fw->page), fw->dma, PAGE_SIZE,
++				  &fw->bus);
++	if (ret) {
++		dev_err(fw->dev, "no page inside the firmware's DMA window (got %pad)\n",
++			&fw->dma);
++		rpi_acpi_free_buffer(fw);
++		return ret;
 +	}
 +
 +	return devm_add_action_or_reset(fw->dev, rpi_acpi_free_buffer, fw);
