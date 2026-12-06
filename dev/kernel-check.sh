@@ -10,7 +10,8 @@
 # acpi-kernel-modules check runs the real modpost on the last commit.
 # Files a commit doesn't have yet are left out of its builds. Last, the
 # series' KUnit suites run once, on HEAD, in QEMU (SKIP before they exist;
-# without GCC plugins, which need gmp headers the cross gcc lacks).
+# without GCC plugins, which need gmp headers the cross gcc lacks, and with
+# CMA for the contiguous allocator the mailbox driver uses).
 #
 # warnings() runs in an `if` condition, where set -e is off: every step in it
 # has to return its failure explicitly.
@@ -110,9 +111,13 @@ warnings() { # config sha -> stdout; returns non-zero if the build fails
   {
     grep -E ':[0-9]+:([0-9]+:)? (warning|error):' "$log" |
       sed -E 's|^.*(drivers/\|include/\|arch/)|\1|; s/:[0-9]+:([0-9]+:)? /: /'
-    git -C "$wt" grep -h -o -E \
-      'EXPORT_SYMBOL(_GPL|_NS|_NS_GPL|_FOR_MODULES|_GPL_FOR_MODULES)?\(\s*\w+' |
-      sed -E 's/.*\(\s*//' | sort -u >"$work/exports"
+    # Plus the exports macros generate (dev_err() and friends) and the
+    # symbol modpost provides itself.
+    {
+      git -C "$wt" grep -h -o -E \
+        '(EXPORT_(PER_CPU_)?SYMBOL(_GPL|_NS|_NS_GPL|_FOR_MODULES|_GPL_FOR_MODULES)?|define_dev_printk_level)\(\s*\w+'
+      echo '(__this_module'
+    } | sed -E 's/.*\(\s*//' | sort -u >"$work/exports"
     for m in "${mods[@]}"; do
       "${CROSS_COMPILE}nm" -u "$work/$cfg/$m" | awk '{ print $2 }' | sort -u |
         comm -23 - "$work/exports" | sed "s|^|$m: undefined symbol |"
@@ -170,6 +175,7 @@ elif (cd "$wt" && python3 tools/testing/kunit/kunit.py run --arch=arm64 \
   --cross_compile="$CROSS_COMPILE" --build_dir="$work/kunit" --jobs="$jobs" \
   --kconfig_add CONFIG_EFI=y --kconfig_add CONFIG_ACPI=y \
   --kconfig_add CONFIG_COMPILE_TEST=y --kconfig_add CONFIG_GCC_PLUGINS=n \
+  --kconfig_add CONFIG_CMA=y \
   "${kadd[@]}" 'raspberrypi-acpi*') >"$work/kunit.log" 2>&1; then
   report PASS "$short" kunit
 else
