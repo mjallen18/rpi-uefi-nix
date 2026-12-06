@@ -1,7 +1,7 @@
-From 76ec2467d55b3ce63effdec1aad3eeda6d0b4284 Mon Sep 17 00:00:00 2001
+From 90f60b91e57cd917821c95fc725e8e4956d93649 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:48:05 -0600
-Subject: [PATCH 03/10] pinctrl: rp1: fix interrupts on GPIO banks 1 and 2
+Subject: [PATCH 03/11] pinctrl: rp1: fix interrupts on GPIO banks 1 and 2
 
 The chained handler turns a bit of a bank's interrupt status register
 into a GPIO with the wrong base. It looks up the interrupt mapping at

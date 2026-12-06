@@ -1,7 +1,7 @@
-From 7289e88185c651d833360fb51ce8d6e4cdef540f Mon Sep 17 00:00:00 2001
+From 6cba202a4ac82a593f8d75982a921d349caddc65 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:51:05 -0600
-Subject: [PATCH 06/10] pinctrl: rp1: support a single shared bank interrupt
+Subject: [PATCH 07/11] pinctrl: rp1: support a single shared bank interrupt
 
 The binding now allows one interrupt shared by all three banks, for
 hosts that route RP1's interrupts to a single line, such as the
@@ -12,7 +12,10 @@ a chained parent of the GPIO interrupts.
 
 Count the device's interrupts. With exactly one, request it as a
 shared interrupt once the GPIO chip and its interrupt domain exist,
-and handle the pending interrupts of every bank from it. Otherwise use
+and handle the pending interrupts of every bank from it. That
+handler may run in a thread (threadirqs, PREEMPT_RT), so the bank
+helper now hands the interrupts on with
+generic_handle_domain_irq_safe(). Otherwise use
 the per-bank chained interrupts as before, now looked up with
 platform_get_irq_optional() rather than irq_of_parse_and_map(), so
 that path doesn't need an of_node either.
@@ -24,11 +27,11 @@ instead of leaving the bank without interrupts.
 Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
- drivers/pinctrl/pinctrl-rp1.c | 75 ++++++++++++++++++++++++++---------
- 1 file changed, 57 insertions(+), 18 deletions(-)
+ drivers/pinctrl/pinctrl-rp1.c | 84 ++++++++++++++++++++++++++---------
+ 1 file changed, 63 insertions(+), 21 deletions(-)
 
 diff --git a/drivers/pinctrl/pinctrl-rp1.c b/drivers/pinctrl/pinctrl-rp1.c
-index f8b7a5f53..13d9d10cc 100644
+index 69ab5d87d..408f6dd99 100644
 --- a/drivers/pinctrl/pinctrl-rp1.c
 +++ b/drivers/pinctrl/pinctrl-rp1.c
 @@ -9,7 +9,8 @@
@@ -41,7 +44,30 @@ index f8b7a5f53..13d9d10cc 100644
  #include <linux/pinctrl/pinconf.h>
  #include <linux/pinctrl/pinmux.h>
  #include <linux/platform_device.h>
-@@ -898,6 +899,23 @@ static void rp1_gpio_irq_handler(struct irq_desc *desc)
+@@ -858,7 +859,11 @@ static const struct gpio_chip rp1_gpio_chip = {
+ 	.can_sleep = false,
+ };
+ 
+-/* Handle the pending interrupts of one bank; returns false if there were none. */
++/*
++ * Handle the pending interrupts of one bank; returns false if there were none.
++ * The shared handler may be threaded (threadirqs, PREEMPT_RT), hence the
++ * _safe variant.
++ */
+ static bool rp1_gpio_irq_bank(struct rp1_pinctrl *pc,
+ 			      const struct rp1_iobank_desc *bank)
+ {
+@@ -871,8 +876,7 @@ static bool rp1_gpio_irq_bank(struct rp1_pinctrl *pc,
+ 		struct rp1_pin_info *pin = rp1_get_pin(&pc->gpio_chip, gpio);
+ 
+ 		regmap_field_write(pin->gpio[RP1_GPIO_CTRL_IRQRESET_SET], 1);
+-		generic_handle_irq(irq_find_mapping(pc->gpio_chip.irq.domain,
+-						    gpio));
++		generic_handle_domain_irq_safe(pc->gpio_chip.irq.domain, gpio);
+ 	}
+ 
+ 	return ints;
+@@ -898,6 +902,23 @@ static void rp1_gpio_irq_handler(struct irq_desc *desc)
  	chained_irq_exit(host_chip, desc);
  }
  
@@ -65,7 +91,7 @@ index f8b7a5f53..13d9d10cc 100644
  static void rp1_gpio_irq_config(struct rp1_pin_info *pin, bool enable)
  {
  	int reg = enable ? RP1_INTE_SET : RP1_INTE_CLR;
-@@ -1755,9 +1773,8 @@ static int rp1_pinctrl_probe(struct platform_device *pdev)
+@@ -1772,9 +1793,8 @@ static int rp1_pinctrl_probe(struct platform_device *pdev)
  	struct regmap *gpio_regmap, *rio_regmap, *pads_regmap;
  	struct rp1_pinctrl *pc = &rp1_pinctrl_data;
  	struct device *dev = &pdev->dev;
@@ -76,7 +102,7 @@ index f8b7a5f53..13d9d10cc 100644
  
  	pc->dev = dev;
  	pc->gpio_chip = rp1_gpio_chip;
-@@ -1869,26 +1886,36 @@ static int rp1_pinctrl_probe(struct platform_device *pdev)
+@@ -1886,27 +1906,37 @@ static int rp1_pinctrl_probe(struct platform_device *pdev)
  		return dev_err_probe(dev, PTR_ERR(pc->pctl_dev),
  				     "Could not register pin controller\n");
  
@@ -86,6 +112,7 @@ index f8b7a5f53..13d9d10cc 100644
 +
  	girq = &pc->gpio_chip.irq;
  	girq->chip = &rp1_gpio_irq_chip;
+ 	girq->init_hw = rp1_gpio_irq_init_hw;
 -	girq->parent_handler = rp1_gpio_irq_handler;
 -	girq->num_parents = RP1_NUM_BANKS;
 -	girq->parents = pc->irq;
@@ -128,7 +155,7 @@ index f8b7a5f53..13d9d10cc 100644
  		}
  	}
  
-@@ -1898,6 +1925,18 @@ static int rp1_pinctrl_probe(struct platform_device *pdev)
+@@ -1916,6 +1946,18 @@ static int rp1_pinctrl_probe(struct platform_device *pdev)
  	if (err)
  		return dev_err_probe(dev, err, "could not add GPIO chip\n");
  

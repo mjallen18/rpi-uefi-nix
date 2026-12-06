@@ -1,7 +1,7 @@
-From 6e1fef6f0dabba5dd0e01610c80c480a65805b2c Mon Sep 17 00:00:00 2001
+From e40621447f704be8c13de2efc93be684bf73560c Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:50:11 -0600
-Subject: [PATCH 04/10] dt-bindings: pinctrl: rp1-gpio: allow a single shared
+Subject: [PATCH 04/11] dt-bindings: pinctrl: rp1-gpio: allow a single shared
  interrupt
 
 RP1 raises one interrupt per GPIO bank, which its interrupt controller
@@ -11,20 +11,25 @@ the Raspberry Pi 5 does when its firmware doesn't hand RP1's interrupt
 controller to the OS. The GPIO controller then has one interrupt for
 all three banks.
 
+No devicetree does this today. The user is the Raspberry Pi 5's ACPI
+firmware: its PRP0001 node for the GPIO controller follows this
+binding through the _DSD "compatible" property, and its single
+interrupt is the PCIe INTx line RP1 raises for all its functions.
+
 Allow either one interrupt per bank, as before, or a single interrupt
 shared by all banks.
 
 Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
- .../bindings/pinctrl/raspberrypi,rp1-gpio.yaml      | 13 +++++++++++--
- 1 file changed, 11 insertions(+), 2 deletions(-)
+ .../bindings/pinctrl/raspberrypi,rp1-gpio.yaml       | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
 
 diff --git a/Documentation/devicetree/bindings/pinctrl/raspberrypi,rp1-gpio.yaml b/Documentation/devicetree/bindings/pinctrl/raspberrypi,rp1-gpio.yaml
-index af6fbbd4f..5b85b0da4 100644
+index af6fbbd4f..b4cf2b476 100644
 --- a/Documentation/devicetree/bindings/pinctrl/raspberrypi,rp1-gpio.yaml
 +++ b/Documentation/devicetree/bindings/pinctrl/raspberrypi,rp1-gpio.yaml
-@@ -37,8 +37,17 @@ properties:
+@@ -37,8 +37,16 @@ properties:
      maxItems: 54
  
    interrupts:
@@ -39,8 +44,7 @@ index af6fbbd4f..5b85b0da4 100644
 +          - description:
 +              One interrupt shared by all 3 pin banks, and possibly by other
 +              RP1 functions, for hosts that route RP1's interrupts to a single
-+              line. The driver then reads each bank's status to find the
-+              pins that fired.
++              line.
  
    '#interrupt-cells':
      description:

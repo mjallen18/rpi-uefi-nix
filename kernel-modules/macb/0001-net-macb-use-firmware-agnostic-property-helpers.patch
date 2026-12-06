@@ -1,7 +1,7 @@
-From 2106a4d4db5cba55e95dac25d0e632fe2d012d8c Mon Sep 17 00:00:00 2001
+From 284b34289974591b58fa67199d589ade5739ff50 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:44:02 -0600
-Subject: [PATCH 01/10] net: macb: use firmware-agnostic property helpers
+Subject: [PATCH 01/11] net: macb: use firmware-agnostic property helpers
 
 macb_probe() reads its match data, MAC address and PHY mode through
 OF-only helpers, so it gets none of them on a device that firmware
@@ -16,11 +16,16 @@ device_get_ethdev_address() reads the "mac-address",
 "mac-address" nvmem cell of the device itself, as
 of_get_ethdev_address() does for a node with a platform device, and
 device_get_phy_mode() reads "phy-mode" and then "phy-connection-type"
-like of_get_phy_mode(). Devices created by the PCI glue have no
-firmware node and still fall back to the station address registers
-and MII.
+like of_get_phy_mode(). They differ only for a MAC address property
+longer than six bytes, which the binding doesn't allow:
+device_get_ethdev_address() takes its first six bytes, where
+of_get_ethdev_address() skips it.
 
-No functional change on devicetree systems.
+The platform device created by the PCI glue shares the PCI device's
+firmware node, so on an ACPI system it now also finds these properties
+in that node's _DSD, if there are any.
+
+No functional change for devicetrees that follow the binding.
 
 Assisted-by: Claude sparse
 Signed-off-by: Matt Jallen <jalle008@proton.me>

@@ -1,7 +1,7 @@
-From d71cc4ef36b07e9c27f296f65cb05eb78e15e8d1 Mon Sep 17 00:00:00 2001
+From f789a88fa6799aa094a268bd80ae713b51a58317 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:58:20 -0600
-Subject: [PATCH 07/10] drm/v3d: use device_get_match_data()
+Subject: [PATCH 08/11] drm/v3d: use device_get_match_data()
 
 of_device_get_match_data() only finds the match data of a devicetree
 node, so a V3D that firmware describes another way, such as an ACPI

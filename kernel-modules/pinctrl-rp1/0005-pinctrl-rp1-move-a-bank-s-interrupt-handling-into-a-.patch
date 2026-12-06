@@ -1,7 +1,7 @@
-From 21fc8f60f4ac99c3519ba5952f7a8adcbccfe532 Mon Sep 17 00:00:00 2001
+From 045f7c3107e384501e4c0211d6cb3aa984ee39bc Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:50:43 -0600
-Subject: [PATCH 05/10] pinctrl: rp1: move a bank's interrupt handling into a
+Subject: [PATCH 05/11] pinctrl: rp1: move a bank's interrupt handling into a
  helper
 
 Split the part of the chained handler that handles one bank's pending

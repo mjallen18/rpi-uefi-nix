@@ -1,7 +1,7 @@
-From 01b399e99d41f8afdcecd47aa1da5abe11acccec Mon Sep 17 00:00:00 2001
+From 37f3aca5ae476672511e329c9aed5a7d17865ca1 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:58:42 -0600
-Subject: [PATCH 08/10] drm/v3d: map registers by index when firmware gives no
+Subject: [PATCH 09/11] drm/v3d: map registers by index when firmware gives no
  names
 
 V3D looks its register blocks up by name, from "reg-names". Firmware

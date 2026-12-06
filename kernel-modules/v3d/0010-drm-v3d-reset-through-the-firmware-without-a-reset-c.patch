@@ -1,7 +1,7 @@
-From 64b44b71078af147d8a24ebb2879c0920bb0d078 Mon Sep 17 00:00:00 2001
+From 6eaace6f02007b5065b62d785b402c923969c4dd Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:59:14 -0600
-Subject: [PATCH 09/10] drm/v3d: reset through the firmware without a reset
+Subject: [PATCH 10/11] drm/v3d: reset through the firmware without a reset
  controller or bridge
 
 V3D is reset through its reset controller or, on the parts without
@@ -11,21 +11,22 @@ Raspberry Pi 5, describes neither, so probe fails with "Failed to get
 bridge registers".
 
 Make the bridge optional and, with neither a reset controller nor a
-bridge, reset V3D with device_reset_optional(), which evaluates the
-device's _RST method under ACPI. It is only called from v3d_reset(),
+bridge, reset V3D with device_reset(), which evaluates the device's
+_RST method under ACPI. It is only called from v3d_reset(),
 under the reset mutex, so it may sleep.
 
 Devicetree systems reset the GPU as before: the binding gives 7268 and
-7278 a bridge, and the 2711 and 2712 devicetrees have a reset
-controller. Only a devicetree with neither, which fails to probe
-today, now probes and relies on device_reset_optional().
+7278 a bridge, and the in-tree 2711 and 2712 devicetrees have a reset
+controller. A devicetree with neither, which fails to probe today, now
+probes, and device_reset() reports on each GPU reset that there is
+nothing to reset it with.
 
 Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/gpu/drm/v3d/v3d_drv.c | 19 +++++++++++++------
- drivers/gpu/drm/v3d/v3d_gem.c |  4 +++-
- 2 files changed, 16 insertions(+), 7 deletions(-)
+ drivers/gpu/drm/v3d/v3d_gem.c | 12 ++++++++++--
+ 2 files changed, 23 insertions(+), 8 deletions(-)
 
 diff --git a/drivers/gpu/drm/v3d/v3d_drv.c b/drivers/gpu/drm/v3d/v3d_drv.c
 index 05a340eff..1663859b8 100644
@@ -66,18 +67,27 @@ index 05a340eff..1663859b8 100644
  	}
  
 diff --git a/drivers/gpu/drm/v3d/v3d_gem.c b/drivers/gpu/drm/v3d/v3d_gem.c
-index cf3df526e..5d50a04f8 100644
+index cf3df526e..87edffc2d 100644
 --- a/drivers/gpu/drm/v3d/v3d_gem.c
 +++ b/drivers/gpu/drm/v3d/v3d_gem.c
-@@ -104,8 +104,10 @@ v3d_reset_v3d(struct v3d_dev *v3d)
+@@ -102,10 +102,18 @@ v3d_reset_by_bridge(struct v3d_dev *v3d)
+ static void
+ v3d_reset_v3d(struct v3d_dev *v3d)
  {
- 	if (v3d->reset)
+-	if (v3d->reset)
++	int ret;
++
++	if (v3d->reset) {
  		reset_control_reset(v3d->reset);
 -	else
-+	else if (v3d->bridge_regs)
++	} else if (v3d->bridge_regs) {
  		v3d_reset_by_bridge(v3d);
-+	else if (device_reset_optional(v3d->drm.dev))
-+		drm_err(&v3d->drm, "Failed to reset V3D through the firmware\n");
++	} else {
++		ret = device_reset(v3d->drm.dev);
++		if (ret)
++			drm_err(&v3d->drm, "Failed to reset V3D: %pe\n",
++				ERR_PTR(ret));
++	}
  
  	v3d_init_hw_state(v3d);
  }
