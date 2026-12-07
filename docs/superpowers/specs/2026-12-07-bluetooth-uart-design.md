@@ -29,6 +29,15 @@ audio link is what shows the UART path is sound at speed.
     address, patched at boot.
   - `GIO0`/`GIO1` (`RPI1020`): BCM2712's GPIO blocks; resource 0 of
     `GIO0` is the GPIO register block (`0x107d508500`, 0x40: two banks).
+    `GIO0` already has a `_DSD` (`raspberrypi,contract-version`,
+    `raspberrypi,platform-description`) and an `_AEI`: a falling edge on
+    GPIO20 (the power button) runs `_EVT`, which notifies `PWRB`
+    (`PNP0C0C`). `GIO1`'s scope holds AML (`UPDT`/`SDVL`, SD card
+    voltage switching) that read-modify-writes the AON data register
+    under an AML mutex.
+  - Every `GpioIo`/`GpioInt` in the DSDT that names `GIO0`/`GIO1` uses a
+    bank-0 pin (`GIO0` 20, 28, 29; `GIO1` 4, 9), so the tables do not
+    show how Windows numbers bank-1 pins.
 - Linux binds none of `RPI1016`, `RPI1017`, `RPI1020`. It also ignores
   ACPI `PinFunction` entirely (only ACPICA parses it), so nothing routes
   the UART pins: on pi5 GPIO24–27 read function 0 (GPIO), and BT_ON is an
@@ -56,6 +65,8 @@ audio link is what shows the UART path is sound at speed.
 - `hciconfig`/`bluetoothctl` power off and on power-cycles the chip
   through BT_ON; it still works after a reboot and after reloading the
   modules.
+- A short press of the power button shuts pi5 down cleanly (`GIO0`'s
+  `_AEI` → `PWRB` → logind), as on Raspberry Pi OS.
 - Wi-Fi (same chip), the microSD card and everything `rpi-uefi-report`
   checks are unaffected; its `bluetooth` row passes.
 - damian's Windows contract (`tests/acpi/damian-baseline.json`) still
@@ -119,8 +130,11 @@ audio link is what shows the UART path is sound at speed.
   `_DSD`), the most upstreamable.
 - **A′. As A, but the generic 8250 driver instead of `8250_bcm7271`.**
   Smaller, but it treats the port as a plain 16550A without automatic
-  flow control; rejected for the audio-stability goal, but measured in
-  step 0 so the choice rests on numbers.
+  flow control, and it would still need `RPI1016` added to some driver
+  (`PNP0501` as `_CID` is ruled out by the anti-goals). Rejected for the
+  audio-stability goal; A is committed (*my call*): step 0's overrun
+  count is recorded for the commit message, it does not reopen the
+  choice.
 - **B. Kernel only**, board facts hard-coded per ID. Rejected: the UART
   clock is a firmware decision.
 - **C. Firmware only** (RISC-V's generic 16550 `_CID`, `PRP0001`).
@@ -140,7 +154,7 @@ audio link is what shows the UART path is sound at speed.
    generic 16550 setup at 3 Mbaud while scanning/streaming if possible
    (approach A′'s number). If `hci0` never comes up, stop and report
    before any kernel or firmware work.
-1. **Firmware.** Route GPIO24–27 to the UART per stepping. Add `_DSD` to
+1. **Firmware.** Route GPIO24–27 to the UART per stepping. Add `_DSD` (extending `GIO0`'s existing one) to
    `GIO0`/`GIO1` (bank widths), `BTU0` (clock from `UCKH`, register shift
    and width), `BTH0` (`shutdown-gpios` naming its `GpioIo`, `max-speed`
    3000000, the BD address if needed). No `_HID`/`_CID`/`_CRS` changes.
@@ -150,6 +164,14 @@ audio link is what shows the UART path is sound at speed.
    - `gpio-brcmstb`: ACPI ID `RPI1020`, bank widths from device
      properties, OF-only parts (xlate, `interrupt-controller`,
      `wakeup-source`) kept for OF; probe must not change pin state.
+     Under ACPI one gpiochip per device, ACPI pin = bank × 32 + bit (the
+     register stride; *my call*: gpiolib-acpi finds one chip per ACPI
+     handle, so the driver's one-chip-per-bank shape cannot serve a
+     bank-1 pin; every pin the tables name today is in bank 0 either
+     way, and the header-bus project confirms bank 1 against Windows).
+     Interrupt support under ACPI too, so `GIO0`'s `_AEI` binds and a
+     short press of the power button shuts pi5 down cleanly through
+     `PWRB` (user's decision, 2026-12-07).
    - `8250_bcm7271`: ACPI ID `RPI1016`; unnamed register resource when
      the names are absent; clock from `clock-frequency` when no clock is
      given; DMA and the baud mux stay optional and absent.
@@ -158,13 +180,18 @@ audio link is what shows the UART path is sound at speed.
 3. **Flake.** Ship the three changes; checkpatch; KUnit for any pure
    helper (e.g. property-to-bank-width parsing); pin the signed firmware;
    `rpi-uefi-report`'s Bluetooth row checks `hci0` and the bound drivers.
-4. **nix-config.** pi5 enables BlueZ and PipeWire (with its Bluetooth
-   audio support) for the test; `btattach` stays disabled (serdev attaches
-   `hci_bcm` itself).
+4. **nix-config.** pi5 keeps BlueZ enabled (the report's Bluetooth row
+   and future flake updates need a live controller); PipeWire with its
+   Bluetooth audio support runs only for the stream test, as the `claude`
+   user's session with lingering, and is removed afterwards (*my call*:
+   daily use is a non-goal, and a permanent audio stack widens what
+   "everything else unaffected" has to cover). `btattach` stays disabled
+   (serdev attaches `hci_bcm` itself).
 5. **Hardware test.** Boot: `hci0` up, patch file and 3 Mbaud in the log,
    BT_ON high. Scan; pair the receiver (user); 30-minute A2DP stream
    (user listens) with `oe:` unchanged and no disconnects; power off/on;
-   module reload; reboot (ask first); Wi-Fi still associates and scans;
+   module reload; reboot (ask first); power-button press (ask first: it
+   powers pi5 off); Wi-Fi still associates and scans;
    `rpi-uefi-report` 0 failed; microSD reads. STATUS row.
 
 ## Verification limits (recorded)
@@ -173,6 +200,10 @@ audio link is what shows the UART path is sound at speed.
   and the DT anti-goal rest on the Linux pinctrl tables and review.
 - Overrun counters measure the UART, not radio quality; the user's ears
   cover the rest.
+- Binding `GIO1` puts the kernel's read-modify-writes of the AON data
+  register next to `SDVL`'s, under different locks. Nothing in Linux
+  drives a `GIO1` line in this project, so the race is recorded, not
+  fixed; the header-bus project owns it.
 
 ## Left to the builder
 
