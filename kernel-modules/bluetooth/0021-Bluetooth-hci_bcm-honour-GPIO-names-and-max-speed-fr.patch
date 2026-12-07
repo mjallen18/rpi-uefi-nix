@@ -1,0 +1,70 @@
+From d7fe81d3d812a5a76c28be4a998a771317cce662 Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Mon, 7 Dec 2026 11:06:12 -0600
+Subject: [PATCH 21/22] Bluetooth: hci_bcm: honour GPIO names and max-speed
+ from ACPI _DSD
+
+bcm_acpi_probe() always installs a driver GPIO mapping that guesses
+which GpioIo/GpioInt resource is device-wakeup, shutdown and host-wakeup
+from their count and order. gpiolib consults _DSD names before such a
+mapping, but falls back to it for any name _DSD leaves out, so firmware
+that names only "shutdown-gpios" still gets its single GpioIo resource
+handed out as "device-wakeup" as well, and the driver warns about the
+resource count.
+
+Skip the mapping and its warnings when _DSD names any of the three
+GPIOs, as the devicetree binding does. Also let a "max-speed" property,
+as in the devicetree binding, override the 4 Mbit/s operating speed that
+the UartSerialBusV2 resource otherwise implies.
+
+Assisted-by: Claude
+---
+ drivers/bluetooth/hci_bcm.c | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/drivers/bluetooth/hci_bcm.c b/drivers/bluetooth/hci_bcm.c
+index 9a103db7e..c1161b9c8 100644
+--- a/drivers/bluetooth/hci_bcm.c
++++ b/drivers/bluetooth/hci_bcm.c
+@@ -1162,6 +1162,17 @@ static int bcm_get_resources(struct bcm_device *dev)
+ }
+ 
+ #ifdef CONFIG_ACPI
++/*
++ * Firmware that names the controller's GPIOs in _DSD properties needs no
++ * guess at what each GpioIo/GpioInt resource is.
++ */
++static bool bcm_acpi_gpios_named(struct device *dev)
++{
++	return device_property_present(dev, "shutdown-gpios") ||
++	       device_property_present(dev, "device-wakeup-gpios") ||
++	       device_property_present(dev, "host-wakeup-gpios");
++}
++
+ static int bcm_acpi_probe(struct bcm_device *dev)
+ {
+ 	LIST_HEAD(resources);
+@@ -1184,6 +1195,12 @@ static int bcm_acpi_probe(struct bcm_device *dev)
+ 	}
+ 	acpi_dev_free_resource_list(&resources);
+ 
++	/* A max-speed property overrides the 4000000 default */
++	device_property_read_u32(dev->dev, "max-speed", &dev->oper_speed);
++
++	if (bcm_acpi_gpios_named(dev->dev))
++		goto out;
++
+ 	/* If the DSDT uses an Interrupt resource for the IRQ, then there are
+ 	 * only 2 GPIO resources, we use the irq-last mapping for this, since
+ 	 * we already have an irq the 3th / last mapping will not be used.
+@@ -1207,6 +1224,7 @@ static int bcm_acpi_probe(struct bcm_device *dev)
+ 	if (ret)
+ 		return ret;
+ 
++out:
+ 	if (irq_polarity != -1) {
+ 		dev->irq_active_low = irq_polarity;
+ 		dev_warn(dev->dev, "Overwriting IRQ polarity to active %s by module-param\n",
+-- 
+2.56.1
+

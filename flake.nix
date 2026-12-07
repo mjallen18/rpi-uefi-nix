@@ -134,13 +134,16 @@
                   src = pkgs.linuxPackages_latest.kernel.src;
                 }
                 ''
-                  set -- ${./kernel-modules}/acpi-scan/*.patch
-                  [ -e "$1" ] || { echo "no patches in kernel-modules/acpi-scan" >&2; exit 1; }
                   mkdir src
-                  tar -xf $src -C src --strip-components=1 --wildcards '*/drivers/acpi/'
-                  for p in "$@"; do
-                    patch -d src -p1 --dry-run --forward < "$p"
-                  done
+                  tar -xf $src -C src --strip-components=1 --wildcards \
+                    '*/MAINTAINERS' '*/drivers/acpi/' '*/drivers/gpio/' '*/drivers/tty/serial/'
+                  ${lib.concatMapStringsSep "\n" (dir: ''
+                    set -- ${dir}/*.patch
+                    [ -e "$1" ] || { echo "no patches in ${baseNameOf dir}" >&2; exit 1; }
+                    for p in "$@"; do
+                      patch -d src -p1 --forward < "$p"
+                    done
+                  '') (import ./kernel-modules/builtin.nix)}
                   touch $out
                 '';
 

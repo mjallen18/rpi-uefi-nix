@@ -239,13 +239,15 @@ in
 
         boot.extraModulePackages = import ../kernel-modules kernelPackages;
 
-        # Built-in half of the rpi5-acpi series: the RTC (RTC0) waits for the
-        # mailbox driver that serves its operation region, so the kernel can
-        # set the system clock from it at boot.
+        # Built-in half of the rpi5-acpi series (kernel-modules/builtin.nix):
+        # the RTC (RTC0) waits for the mailbox driver that serves its
+        # operation region, so the kernel can set the system clock from it at
+        # boot; and the GPIO (GIO0, GIO1) and Bluetooth UART (BTU0) drivers,
+        # built in on the pi5 kernel, bind under ACPI.
         boot.kernelPatches = map (patch: {
           name = lib.removeSuffix ".patch" (baseNameOf patch);
           inherit patch;
-        }) (lib.filesystem.listFilesRecursive ../kernel-modules/acpi-scan);
+        }) (lib.concatMap lib.filesystem.listFilesRecursive (import ../kernel-modules/builtin.nix));
 
         boot.initrd.availableKernelModules = [
           "nvme"

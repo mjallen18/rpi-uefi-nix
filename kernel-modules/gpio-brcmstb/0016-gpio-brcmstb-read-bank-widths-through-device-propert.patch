@@ -1,0 +1,90 @@
+From 2baadfcfa27cce3e45dfd22c737f030ae4b66949 Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Mon, 7 Dec 2026 10:37:46 -0600
+Subject: [PATCH 16/22] gpio: brcmstb: read bank widths through device
+ properties
+
+The bank widths are the only firmware property the driver needs to lay
+out its banks. Read them with the device property API instead of the OF
+helpers, so that a firmware node other than a devicetree one can supply
+them. No functional change on devicetree systems.
+
+Assisted-by: Claude
+---
+ drivers/gpio/gpio-brcmstb.c | 23 +++++++++++++++++++----
+ 1 file changed, 19 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/gpio/gpio-brcmstb.c b/drivers/gpio/gpio-brcmstb.c
+index 3b1aaea63..ef30f1c36 100644
+--- a/drivers/gpio/gpio-brcmstb.c
++++ b/drivers/gpio/gpio-brcmstb.c
+@@ -10,6 +10,7 @@
+ #include <linux/irqchip/chained_irq.h>
+ #include <linux/interrupt.h>
+ #include <linux/platform_device.h>
++#include <linux/property.h>
+ #include <linux/string_choices.h>
+ 
+ enum gio_reg_index {
+@@ -384,11 +385,11 @@ static const struct irq_domain_ops brcmstb_gpio_irq_domain_ops = {
+ 
+ /* Make sure that the number of banks matches up between properties */
+ static int brcmstb_gpio_sanity_check_banks(struct device *dev,
+-		struct device_node *np, struct resource *res)
++		struct resource *res)
+ {
+ 	int res_num_banks = resource_size(res) / GIO_BANK_SIZE;
+ 	int num_banks =
+-		of_property_count_u32_elems(np, "brcm,gpio-bank-widths");
++		device_property_count_u32(dev, "brcm,gpio-bank-widths");
+ 
+ 	if (res_num_banks != num_banks) {
+ 		dev_err(dev, "Mismatch in banks: res had %d, bank-widths had %d\n",
+@@ -632,7 +633,9 @@ static int brcmstb_gpio_probe(struct platform_device *pdev)
+ 	void __iomem *reg_base;
+ 	struct brcmstb_gpio_priv *priv;
+ 	struct resource *res;
++	u32 *bank_widths;
+ 	u32 bank_width;
++	int num_widths, i;
+ 	int num_banks = 0;
+ 	int num_gpios = 0;
+ 	int err;
+@@ -660,9 +663,19 @@ static int brcmstb_gpio_probe(struct platform_device *pdev)
+ 		priv->parent_irq = -ENOENT;
+ 	}
+ 
+-	if (brcmstb_gpio_sanity_check_banks(dev, np, res))
++	if (brcmstb_gpio_sanity_check_banks(dev, res))
+ 		return -EINVAL;
+ 
++	num_widths = device_property_count_u32(dev, "brcm,gpio-bank-widths");
++	bank_widths = devm_kcalloc(dev, num_widths, sizeof(*bank_widths),
++				   GFP_KERNEL);
++	if (!bank_widths)
++		return -ENOMEM;
++	err = device_property_read_u32_array(dev, "brcm,gpio-bank-widths",
++					     bank_widths, num_widths);
++	if (err)
++		return err;
++
+ 	/*
+ 	 * MIPS endianness is configured by boot strap, which also reverses all
+ 	 * bus endianness (i.e., big-endian CPU + big endian bus ==> native
+@@ -675,10 +688,12 @@ static int brcmstb_gpio_probe(struct platform_device *pdev)
+ 	flags = GPIO_GENERIC_BIG_ENDIAN_BYTE_ORDER;
+ #endif
+ 
+-	of_property_for_each_u32(np, "brcm,gpio-bank-widths", bank_width) {
++	for (i = 0; i < num_widths; i++) {
+ 		struct brcmstb_gpio_bank *bank;
+ 		struct gpio_chip *gc;
+ 
++		bank_width = bank_widths[i];
++
+ 		/*
+ 		 * If bank_width is 0, then there is an empty bank in the
+ 		 * register block. Special handling for this case.
+-- 
+2.56.1
+

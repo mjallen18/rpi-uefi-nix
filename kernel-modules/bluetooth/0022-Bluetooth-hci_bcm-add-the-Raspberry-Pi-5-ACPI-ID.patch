@@ -1,0 +1,52 @@
+From a43da1937351c342c09a0bce92ff8e85dbfa6ca9 Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Mon, 7 Dec 2026 11:06:27 -0600
+Subject: [PATCH 22/22] Bluetooth: hci_bcm: add the Raspberry Pi 5 ACPI ID
+
+The Raspberry Pi 5's UEFI firmware describes the CYW43455's Bluetooth
+side as RPI1017, a UartSerialBusV2 device on the BCM2712's Bluetooth
+UART (RPI1016). Bind it.
+
+Like on the devicetree boot, the chip must see RTS deasserted while
+BT_ON rises: powered up with RTS asserted it boots into autobaud mode,
+where its ROM silently ignores everything but HCI_Reset and the patch
+download commands, so the driver's Read_Local_Version times out. Hence
+drive_rts_on_open, which the devicetree path sets for brcm,bcm43438-bt.
+
+Assisted-by: Claude
+---
+ drivers/bluetooth/hci_bcm.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/bluetooth/hci_bcm.c b/drivers/bluetooth/hci_bcm.c
+index c1161b9c8..ec1551c84 100644
+--- a/drivers/bluetooth/hci_bcm.c
++++ b/drivers/bluetooth/hci_bcm.c
+@@ -1332,6 +1332,16 @@ static struct bcm_device_data bcm43430_device_data = {
+ 	.max_speed = 2000000,
+ };
+ 
++/*
++ * A CYW43455 powered up with RTS asserted boots into autobaud mode, in which
++ * its ROM answers only the patch download commands. Hold RTS off until the
++ * port is open, as for the brcm,bcm43438-bt devicetree nodes of Raspberry Pi
++ * boards.
++ */
++static struct bcm_device_data rpi5_device_data = {
++	.drive_rts_on_open = true,
++};
++
+ static const struct acpi_device_id bcm_acpi_match[] = {
+ 	{ .id = "BCM2E00" },
+ 	{ .id = "BCM2E01" },
+@@ -1500,6 +1510,7 @@ static const struct acpi_device_id bcm_acpi_match[] = {
+ 	{ .id = "BCM2EAA", .driver_data = (long)&bcm43430_device_data },
+ 	{ .id = "BCM2EAB", .driver_data = (long)&bcm43430_device_data },
+ 	{ .id = "BCM2EAC", .driver_data = (long)&bcm43430_device_data },
++	{ .id = "RPI1017", .driver_data = (long)&rpi5_device_data }, /* bcm43455 */
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(acpi, bcm_acpi_match);
+-- 
+2.56.1
+
