@@ -53,7 +53,7 @@ Auto mode picks per OS.
 | Boot via Limine | No | Limine 12.5.2 can't match its boot volume under this firmware and waits for a keypress | 2026-08-05 |
 | UEFI settings persist | Works | Installer keeps `RPI_EFI.fd` writable and carries the variable store over each install | 2026-10-07 |
 | Variables set from Linux (`efibootmgr`, `bootctl`) persist | Untested, probably no | The store seems to be written back only from boot-time events, not runtime calls (unconfirmed) | |
-| RTC | Works, with occasional read failures | `rtc-efi` through UEFI runtime services; in step with system time. About 1% of reads fail while `rpi5-cpufreq` changes frequency: both use the VideoCore mailbox without coordinating (33 of 2,458 reads under 9 minutes of load). `hwclock -r`, which polls the clock, and a single read early in boot are likely to hit one | 2026-12-06, `d11f413aaa` |
+| RTC | Works (`acpi.enable`) | `acpi-tad` as `rtc0`, through the `raspberrypi-acpi` mailbox owner, which serves RTC0's operation region; it sets the system clock during boot. The firmware withdraws its EFI time services on a non-Windows ACPI boot, so there is no `rtc-efi`. No failed reads in 40,000 while cpufreq changed frequency 3,037 times (before: 117 in 40,000 over 124 changes). `hwclock -w` works; a date past 2106 is refused. While the owner module is unloaded, reads fail with EIO at once | 2026-12-06, `60caf33b5d` |
 | NVMe (PCIe x1 slot) | Works | Gen3 x1 (8.0 GT/s with `pciex1_gen=3`), needs the ECAM setting above | 2026-12-05, `d11f413aaa` |
 | PCIe MSI | No | The MSI controller is devicetree-only; devices use one shared INTx | 2026-12-05, `d11f413aaa` |
 | USB (both RP1 controllers) | Works | Platform xHCI (`xhci-plat-hcd`, in the module's initrd list) | 2026-12-05, `d11f413aaa` |
@@ -64,10 +64,10 @@ Auto mode picks per OS.
 | 40-pin header: I2C1 (GPIO2/3) | Works | Firmware node `I2C1`, in-kernel DesignWare driver; an OLED on it worked (2026-10-07). I2C0, I2C2 and I2C3 now probe too, so the header bus is `/dev/i2c-1` (was `i2c-0`); the Argon case daemon still starts cleanly | 2026-12-05, `d11f413aaa` |
 | 40-pin header: GPIO + interrupts | Works (`acpi.enable`) | `pinctrl-rp1` from the rpi5-acpi series; all three banks on RP1's one shared interrupt. 1,000 of 1,000 edges on GPIO17 delivered while 74 MiB/s of Ethernet traffic used the same line | 2026-12-06, `d11f413aaa` |
 | 40-pin header: SPI, UART, PWM, other I2C | No | Not described in the ACPI tables | |
-| CPU frequency scaling | Works (`acpi.enable`) | `rpi5-cpufreq`, 1.5–2.4 GHz in 100 MHz steps, `schedutil`. The firmware doesn't always honour a step: asked for 2.1 GHz once, it set 2.4 | 2026-12-05, `d11f413aaa` |
+| CPU frequency scaling | Works (`acpi.enable`) | `raspberrypi-acpi-cpufreq`, a client of the mailbox owner: 1.5–2.4 GHz in 100 MHz steps, `schedutil`. Every step from 1.6 GHz reads back from the firmware as set, and a timed loop follows it. Once, a 1.5 GHz request was set to 1.6 GHz | 2026-12-06, `60caf33b5d` |
 | Thermal zone + fan | Works | ACPI thermal zone, four `acpi-fan` levels (50–75 °C active trips) | 2026-12-05, `d11f413aaa` |
 | Passive throttling (80 °C trip) | Untested | The four Processor cooling devices are bound to the trip; never seen it fire | 2026-12-05 |
-| Driver modules load at boot | Works (`acpi.enable`) | `macb`, `pinctrl-rp1`, `v3d` and `rpi5-cpufreq` all load from `updates/` during boot | 2026-12-05, `d11f413aaa` |
+| Driver modules load at boot | Works (`acpi.enable`) | `macb`, `pinctrl-rp1`, `v3d`, `raspberrypi-acpi` and `raspberrypi-acpi-cpufreq` all load from `updates/` during boot; `raspberrypi-acpi` and `acpi_tad` from the initrd. Both new modules unload and reload cleanly | 2026-12-06, `60caf33b5d` |
 | GPU (V3D, render node) | Works (`acpi.enable`) | `v3d` from the rpi5-acpi series, Mesa on V3D 7.1.10.2 (up to OpenGL 3.1). An offscreen GL render read back the expected pixels twice, each time waking the GPU from runtime suspend | 2026-12-06, `d11f413aaa` |
 | Display | Firmware framebuffer only | `simpledrm` console; no KMS | 2026-12-05 |
 | HDMI audio | No | | |
