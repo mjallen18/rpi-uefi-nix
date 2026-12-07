@@ -1,9 +1,7 @@
 {
   "devices": {
     "CPUF": {
-      "compatible": "raspberrypi,bcm2712-cpufreq",
-      "hid": "PRP0001",
-      "sta_uses": "WOSF"
+      "absent": true
     },
     "PAG0": {
       "hid": "ACPI000C",
