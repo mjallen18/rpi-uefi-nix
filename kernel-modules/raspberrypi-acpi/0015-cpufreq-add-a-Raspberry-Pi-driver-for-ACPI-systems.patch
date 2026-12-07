@@ -1,4 +1,4 @@
-From 6795192f295b7c53804b4f6bc0284ed0e25b9adf Mon Sep 17 00:00:00 2001
+From e7f07caeb03c88ef5a378b09289a859b2ed0c3f5 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sun, 6 Dec 2026 02:07:56 -0600
 Subject: [PATCH 15/15] cpufreq: add a Raspberry Pi driver for ACPI systems
@@ -25,9 +25,9 @@ Signed-off-by: Matt Jallen <jalle008@proton.me>
  MAINTAINERS                                   |   1 +
  drivers/cpufreq/Kconfig.arm                   |  21 ++
  drivers/cpufreq/Makefile                      |   1 +
- .../cpufreq/raspberrypi-acpi-cpufreq-test.c   |  82 ++++++++
- drivers/cpufreq/raspberrypi-acpi-cpufreq.c    | 189 ++++++++++++++++++
- 5 files changed, 294 insertions(+)
+ .../cpufreq/raspberrypi-acpi-cpufreq-test.c   |  99 +++++++++
+ drivers/cpufreq/raspberrypi-acpi-cpufreq.c    | 202 ++++++++++++++++++
+ 5 files changed, 324 insertions(+)
  create mode 100644 drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c
  create mode 100644 drivers/cpufreq/raspberrypi-acpi-cpufreq.c
 
@@ -89,14 +89,15 @@ index 6c7a39b7f..ae3b8e7a6 100644
  obj-$(CONFIG_ARM_SA1110_CPUFREQ)	+= sa1110-cpufreq.o
 diff --git a/drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c b/drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c
 new file mode 100644
-index 000000000..fe4b8e7a4
+index 000000000..364ae39d4
 --- /dev/null
 +++ b/drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,99 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
-+ * KUnit tests for the Raspberry Pi ACPI cpufreq driver's frequency table.
-+ * Included by raspberrypi-acpi-cpufreq.c to reach its static helper.
++ * KUnit tests for the Raspberry Pi ACPI cpufreq driver's frequency table
++ * and firmware messages.
++ * Included by raspberrypi-acpi-cpufreq.c to reach its static helpers.
 + */
 +
 +#include <kunit/device.h>
@@ -161,11 +162,27 @@ index 000000000..fe4b8e7a4
 +			-EINVAL);
 +}
 +
++/* A set must skip turbo, or the firmware ignores the rate above minimum. */
++static void clk_msg(struct kunit *test)
++{
++	u32 msg[3];
++
++	rpi_acpi_cpufreq_msg(msg, RPI_FIRMWARE_SET_CLOCK_RATE, 1800000000);
++	KUNIT_EXPECT_EQ(test, msg[0], RPI_FIRMWARE_ARM_CLK_ID);
++	KUNIT_EXPECT_EQ(test, msg[1], 1800000000);
++	KUNIT_EXPECT_EQ(test, msg[2], 1);
++
++	rpi_acpi_cpufreq_msg(msg, RPI_FIRMWARE_GET_CLOCK_RATE, 0);
++	KUNIT_EXPECT_EQ(test, msg[0], RPI_FIRMWARE_ARM_CLK_ID);
++	KUNIT_EXPECT_EQ(test, msg[2], 0);
++}
++
 +static struct kunit_case rpi_acpi_cpufreq_cases[] = {
 +	KUNIT_CASE(table_even_range),
 +	KUNIT_CASE(table_ends_at_max),
 +	KUNIT_CASE(table_single_rate),
 +	KUNIT_CASE(table_rejects),
++	KUNIT_CASE(clk_msg),
 +	{ }
 +};
 +
@@ -177,10 +194,10 @@ index 000000000..fe4b8e7a4
 +kunit_test_suite(rpi_acpi_cpufreq_suite);
 diff --git a/drivers/cpufreq/raspberrypi-acpi-cpufreq.c b/drivers/cpufreq/raspberrypi-acpi-cpufreq.c
 new file mode 100644
-index 000000000..9318c206e
+index 000000000..447dc0cd7
 --- /dev/null
 +++ b/drivers/cpufreq/raspberrypi-acpi-cpufreq.c
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,202 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Raspberry Pi cpufreq driver on ACPI systems
@@ -237,11 +254,24 @@ index 000000000..9318c206e
 +static struct device *rpi_cpufreq_dev;
 +static struct cpufreq_frequency_table *rpi_cpufreq_freqs;
 +
-+/* Clock tag body: clock id, rate in Hz, and (for set) skip turbo. */
++/*
++ * Clock tag body: clock id, rate in Hz, and for a set, skip turbo. Without
++ * the skip, the firmware ignores the rate while the clock is above its
++ * minimum, and the firmware hands over with it at the maximum.
++ */
++static void rpi_acpi_cpufreq_msg(u32 msg[3], u32 tag, u32 rate)
++{
++	msg[0] = RPI_FIRMWARE_ARM_CLK_ID;
++	msg[1] = rate;
++	msg[2] = tag == RPI_FIRMWARE_SET_CLOCK_RATE;
++}
++
 +static int rpi_acpi_cpufreq_clk(u32 tag, u32 *rate)
 +{
-+	u32 msg[3] = { RPI_FIRMWARE_ARM_CLK_ID, *rate, 0 };
++	u32 msg[3];
 +	int ret;
++
++	rpi_acpi_cpufreq_msg(msg, tag, *rate);
 +
 +	ret = rpi_acpi_fw_property(rpi_cpufreq_fw, tag, msg, sizeof(msg));
 +	if (!ret)
