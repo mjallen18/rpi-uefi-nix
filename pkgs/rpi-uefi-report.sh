@@ -141,8 +141,17 @@ if [ -n "$wifi" ]; then
 else
   row INFO wifi "no brcmfmac interface (absent or blacklisted)"
 fi
+# The radio (BTH0, RPI1017) is a serdev device on the Bluetooth UART: its
+# HCI device only counts when hci_uart's Broadcom driver bound it, not, say,
+# a USB dongle.
+bt_drv=$(driver_of /sys/bus/acpi/devices/RPI1017:00/physical_node)
 if ls /sys/class/bluetooth/hci* >/dev/null 2>&1; then
-  row PASS bluetooth "$(basename /sys/class/bluetooth/hci* | tr '\n' ' ')"
+  hcis=$(basename -a /sys/class/bluetooth/hci* | tr '\n' ' ')
+  if [ "$bt_drv" = hci_uart_bcm ]; then
+    row PASS bluetooth "${hcis}(RPI1017 on hci_uart_bcm from $(modpath hci_uart))"
+  else
+    row INFO bluetooth "${hcis}but RPI1017 is not bound to hci_uart_bcm (${bt_drv:-unbound})"
+  fi
 else
   row INFO bluetooth "no HCI device"
 fi
