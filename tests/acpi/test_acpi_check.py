@@ -91,6 +91,23 @@ class AcpiCheckTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("FAIL CPUF crs has 0x00000604", r.stdout)
 
+    def test_nested_property_values_parsed(self):
+        props = {
+            "bank-widths": [32, 22],
+            "reset-gpios": ["ETH0", 0, 0, 1],
+            "local-mac-address": [0x89, 0x67, 0x45, 0x23, 0x01, 0xEF],
+        }
+        r = self.check({"devices": {"RP1B.ETH0": {"properties": props}}})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        r = self.check({"devices": {"RP1B.ETH0": {"properties": {"bank-widths": [32, 21]}}}})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAIL RP1B.ETH0 property bank-widths", r.stdout)
+
+    def test_flat_properties_beside_nested_ones(self):
+        r = self.check({"devices": {"RP1B.ETH0": {"compatible": "raspberrypi,rp1-gem",
+                                                  "properties": {"phy-mode": "rgmii-id"}}}})
+        self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_name_value_checked(self):
         r = self.check({"names": {"WOSF": 1}})
         self.assertEqual(r.returncode, 1)

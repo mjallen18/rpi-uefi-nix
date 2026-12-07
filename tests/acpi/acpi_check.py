@@ -156,6 +156,32 @@ def parse_text(text, devices, names):
                     capture = None
 
 
+AGGREGATE = re.compile(r"(Package|Buffer)\s*\([^)]*\)\s*\{")
+
+
+def aggregate_value(text, i):
+    """The Package/Buffer at text[i] as a list (nested packages as lists,
+    references as their name), and the index just past its closing brace."""
+    m = AGGREGATE.match(text, i)
+    items, i = [], m.end()
+    while True:
+        while i < len(text) and text[i] in " \t\r\n,":
+            i += 1
+        if i >= len(text) or text[i] == "}":
+            return items, i + 1
+        if AGGREGATE.match(text, i):
+            value, i = aggregate_value(text, i)
+        elif text[i] == '"':
+            end = text.index('"', i + 1)
+            value, i = text[i + 1:end], end + 1
+        else:
+            end = re.compile(r"[,}]").search(text, i).start()
+            value, i = scalar(text[i:end]), end
+            if isinstance(value, str):
+                value = value.lstrip("^\\")
+        items.append(value)
+
+
 def finish(capture, dev):
     if dev is None:
         return
@@ -169,9 +195,19 @@ def finish(capture, dev):
         start = body.find(DEVICE_PROPERTIES_UUID)
         if start < 0:
             return
+        # Every innermost { "key", value } pair after the UUID, at any depth
+        # (damian-baseline.json is written against these, e.g. the
+        # "\\_SB.MMU0" pair inside raspberrypi,iommu), then the device
+        # properties package's own entries with whole Package/Buffer values.
         props = {}
         for key, value in re.findall(r'\{\s*"([^"]+)"\s*,\s*([^{}]+?)\s*\}', body[start:]):
             props[key] = scalar(value)
+        text = re.sub(r"/\*.*?\*/|//[^\n]*", "", body[start:], flags=re.S)
+        m = AGGREGATE.search(text)
+        if m:
+            for entry in aggregate_value(text, m.start())[0]:
+                if isinstance(entry, list) and len(entry) == 2 and isinstance(entry[0], str):
+                    props[entry[0]] = entry[1]
         if "compatible" in props:
             dev["compatible"] = props.pop("compatible")
         dev["properties"] = props

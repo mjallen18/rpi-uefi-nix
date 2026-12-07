@@ -22,6 +22,9 @@ DefinitionBlock ("", "DSDT", 2, "RPIUEF", "FIXTURE", 1)
           Package () {
             Package () { "compatible", "raspberrypi,rp1-gem" },
             Package () { "phy-mode", "rgmii-id" },
+            Package () { "bank-widths", Package () { 32, 22 } },
+            Package () { "reset-gpios", Package () { ^ETH0, 0, 0, 1 } },
+            Package () { "local-mac-address", Buffer (6) { 0x89, 0x67, 0x45, 0x23, 0x01, 0xEF } },
           }
         })
       }
