@@ -262,6 +262,11 @@ in
         # kernel rebuild on the next deploy.
         system.extraDependencies = [ kernelPackages.kernel.dev ];
 
+        # brcmfmac names the Wi-Fi files after DMI without a devicetree.
+        hardware.firmware = lib.mkIf config.hardware.enableRedistributableFirmware [
+          rpiPkgs.brcmfmac-dmi-aliases
+        ];
+
         systemd.network.links."10-rpi-uefi-end0" = lib.mkIf cfg.acpi.renameEthernet {
           matchConfig.Driver = "macb";
           linkConfig.Name = "end0";

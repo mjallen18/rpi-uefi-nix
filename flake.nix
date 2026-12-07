@@ -267,6 +267,27 @@
                 pkgs = nixpkgs.legacyPackages.aarch64-linux;
               in
               pkgs.linkFarmFromDrvs "acpi-kernel-modules" (import ./kernel-modules pkgs.linuxPackages_latest);
+
+            # On an ACPI boot brcmfmac names the Wi-Fi files after DMI; in the
+            # system's firmware tree those names must give Raspberry Pi's own
+            # Pi 5 firmware, NVRAM and CLM blob, not the generic fallbacks.
+            aarch64-linux.brcmfmac-dmi-aliases =
+              let
+                pkgs = nixpkgs.legacyPackages.aarch64-linux;
+                system = examplePi5.extendModules {
+                  modules = [ { hardware.enableRedistributableFirmware = true; } ];
+                };
+              in
+              pkgs.runCommand "brcmfmac-dmi-aliases-check" { } ''
+                fw=${system.config.hardware.firmware}/lib/firmware/brcm
+                want=${pkgs.raspberrypiWirelessFirmware}/lib/firmware/brcm
+                for ext in txt bin clm_blob; do
+                  alias="$fw/brcmfmac43455-sdio.Raspberry Pi Foundation-Raspberry Pi 5 Model B.$ext"
+                  cmp "$alias" "$want/brcmfmac43455-sdio.raspberrypi,5-model-b.$ext"
+                  echo "PASS $ext"
+                done
+                touch $out
+              '';
           };
 
       # The environment dev/kernel-check.sh builds the rpi5-acpi kernel series

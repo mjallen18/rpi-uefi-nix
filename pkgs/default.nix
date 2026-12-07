@@ -10,4 +10,6 @@ lib.makeScope newScope (self: {
   raspberrypi-firmware = self.callPackage ./raspberrypi-firmware.nix { };
 
   rpi-uefi-report = self.callPackage ./rpi-uefi-report.nix { };
+
+  brcmfmac-dmi-aliases = self.callPackage ./brcmfmac-dmi-aliases.nix { };
 })
