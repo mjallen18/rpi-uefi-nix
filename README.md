@@ -106,14 +106,21 @@ Boots with `acpi=force` using the firmware's ACPI tables. The devicetree the
 VideoCore firmware hands over describes RP1 with downstream bindings, which
 mainline drivers don't bind to. Mainline lacks ACPI support in a few drivers,
 so the module adds out-of-tree builds of them. They install under `updates/`
-and need no kernel rebuild:
+and need no kernel rebuild, apart from one small patch to the ACPI core (see
+below):
 
 | Module | Gives you |
 | --- | --- |
 | `macb` (patched) | RP1 Gigabit Ethernet |
 | `pinctrl-rp1` (patched) | Header GPIO + GPIO interrupts |
 | `v3d` (patched) | GPU render node |
-| `rpi5-cpufreq` (new) | CPU frequency scaling over the firmware mailbox |
+| `raspberrypi-acpi` (new) | Takes the firmware mailbox over from UEFI; serves the RTC (`acpi-tad`) |
+| `raspberrypi-acpi-cpufreq` (new) | CPU frequency scaling through `raspberrypi-acpi` |
+
+So that the RTC probes after the mailbox driver, the kernel needs to honour
+`_DEP` on the mailbox device. That is a one-line change to `drivers/acpi/scan.c`
+(`kernel-modules/acpi-scan/`), which the module adds through
+`boot.kernelPatches`, so the kernel is rebuilt.
 
 The patches (`kernel-modules/`) target the current mainline kernel. They are
 tested against nixpkgs `linuxPackages_latest` (7.3) and may need a refresh
