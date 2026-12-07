@@ -1,7 +1,51 @@
 {
   "devices": {
+    "BTH0": {
+      "hid": "RPI1017",
+      "properties": {
+        "local-bd-address": [
+          137,
+          103,
+          69,
+          35,
+          1,
+          239
+        ],
+        "max-speed": 3000000,
+        "shutdown-gpios": [
+          "BTH0",
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "BTU0": {
+      "hid": "RPI1016",
+      "properties": {
+        "clock-frequency": 2882400001
+      }
+    },
     "CPUF": {
       "absent": true
+    },
+    "GIO0": {
+      "hid": "RPI1020",
+      "properties": {
+        "brcm,gpio-bank-widths": [
+          32,
+          22
+        ]
+      }
+    },
+    "GIO1": {
+      "hid": "RPI1020",
+      "properties": {
+        "brcm,gpio-bank-widths": [
+          17,
+          6
+        ]
+      }
     },
     "PAG0": {
       "hid": "ACPI000C",
