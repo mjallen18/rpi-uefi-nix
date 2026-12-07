@@ -34,8 +34,9 @@ fi
 work=${XDG_CACHE_HOME:-$HOME/.cache}/rpi5-acpi-check
 wt=$work/src
 targets=(drivers/net/ethernet/cadence/ drivers/pinctrl/pinctrl-rp1.o drivers/gpu/drm/v3d/
-  drivers/gpio/gpio-brcmstb.o drivers/tty/serial/8250/8250_bcm7271.o)
-modules=(drivers/net/ethernet/cadence/macb.o drivers/pinctrl/pinctrl-rp1.o drivers/gpu/drm/v3d/v3d.o)
+  drivers/gpio/gpio-brcmstb.o drivers/tty/serial/8250/8250_bcm7271.o drivers/bluetooth/)
+modules=(drivers/net/ethernet/cadence/macb.o drivers/pinctrl/pinctrl-rp1.o drivers/gpu/drm/v3d/v3d.o
+  drivers/bluetooth/hci_uart.o)
 # ACPI-only code, checked only in the acpi config.
 acpi_targets=(drivers/firmware/raspberrypi-acpi.o drivers/cpufreq/raspberrypi-acpi-cpufreq.o drivers/acpi/scan.o)
 acpi_modules=(drivers/firmware/raspberrypi-acpi.o drivers/cpufreq/raspberrypi-acpi-cpufreq.o)
@@ -70,7 +71,8 @@ configure() { # config
     kmake "$1" defconfig >/dev/null || return 1
   fi
   "$wt/scripts/config" --file "$o/.config" -m MISC_RP1 -m PINCTRL_RP1 -m MACB -m DRM_V3D \
-    -e GPIO_BRCMSTB -e SERIAL_8250_BCM7271 || return 1
+    -e GPIO_BRCMSTB -e SERIAL_8250_BCM7271 \
+    -m BT -m BT_HCIUART -e BT_HCIUART_SERDEV -e BT_HCIUART_BCM || return 1
   if [ "$1" = noacpi ]; then
     "$wt/scripts/config" --file "$o/.config" -d ACPI || return 1
   else
