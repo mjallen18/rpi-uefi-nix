@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Check every commit of the rpi5-acpi kernel series the way a maintainer
 # would: checkpatch --strict on the commit, then W=1 C=2 (sparse) arm64
-# builds of the three drivers it touches, once with ACPI and once without.
+# builds of the drivers it touches, once with ACPI and once without.
 # A build may not add a compiler or sparse warning the base doesn't have, nor
 # a reference to a symbol the kernel doesn't export to modules (what modpost
 # would reject; these builds stop before modpost). That check approximates
@@ -33,12 +33,16 @@ fi
 
 work=${XDG_CACHE_HOME:-$HOME/.cache}/rpi5-acpi-check
 wt=$work/src
-targets=(drivers/net/ethernet/cadence/ drivers/pinctrl/pinctrl-rp1.o drivers/gpu/drm/v3d/)
+targets=(drivers/net/ethernet/cadence/ drivers/pinctrl/pinctrl-rp1.o drivers/gpu/drm/v3d/
+  drivers/gpio/gpio-brcmstb.o)
 modules=(drivers/net/ethernet/cadence/macb.o drivers/pinctrl/pinctrl-rp1.o drivers/gpu/drm/v3d/v3d.o)
 # ACPI-only code, checked only in the acpi config.
 acpi_targets=(drivers/firmware/raspberrypi-acpi.o drivers/cpufreq/raspberrypi-acpi-cpufreq.o drivers/acpi/scan.o)
 acpi_modules=(drivers/firmware/raspberrypi-acpi.o drivers/cpufreq/raspberrypi-acpi-cpufreq.o)
-kunit_symbols=(RASPBERRYPI_FIRMWARE_ACPI_KUNIT_TEST ARM_RASPBERRYPI_ACPI_CPUFREQ_KUNIT_TEST)
+kunit_symbols=(RASPBERRYPI_FIRMWARE_ACPI_KUNIT_TEST ARM_RASPBERRYPI_ACPI_CPUFREQ_KUNIT_TEST
+  GPIO_BRCMSTB_KUNIT_TEST)
+# One kunit.py run per suite glob (it takes a single filter).
+kunit_globs=('raspberrypi-acpi*' 'gpio-brcmstb*')
 configs=(acpi noacpi)
 jobs=$(nproc)
 status=0
@@ -65,7 +69,8 @@ configure() { # config
     mkdir -p "$o"
     kmake "$1" defconfig >/dev/null || return 1
   fi
-  "$wt/scripts/config" --file "$o/.config" -m MISC_RP1 -m PINCTRL_RP1 -m MACB -m DRM_V3D || return 1
+  "$wt/scripts/config" --file "$o/.config" -m MISC_RP1 -m PINCTRL_RP1 -m MACB -m DRM_V3D \
+    -e GPIO_BRCMSTB || return 1
   if [ "$1" = noacpi ]; then
     "$wt/scripts/config" --file "$o/.config" -d ACPI || return 1
   else
@@ -166,17 +171,19 @@ for s in "${kunit_symbols[@]}"; do
   defined "$s" && kadd+=(--kconfig_add "CONFIG_$s=y")
 done
 ksuites=${#kadd[@]}
-for s in RASPBERRYPI_FIRMWARE_ACPI ARM_RASPBERRYPI_ACPI_CPUFREQ; do
+for s in RASPBERRYPI_FIRMWARE_ACPI ARM_RASPBERRYPI_ACPI_CPUFREQ GPIO_BRCMSTB; do
   defined "$s" && kadd+=(--kconfig_add "CONFIG_$s=y")
 done
 if [ "$ksuites" = 0 ]; then
   echo "SKIP $short kunit (no suites yet)"
-elif (cd "$wt" && python3 tools/testing/kunit/kunit.py run --arch=arm64 \
-  --cross_compile="$CROSS_COMPILE" --build_dir="$work/kunit" --jobs="$jobs" \
-  --kconfig_add CONFIG_EFI=y --kconfig_add CONFIG_ACPI=y \
-  --kconfig_add CONFIG_COMPILE_TEST=y --kconfig_add CONFIG_GCC_PLUGINS=n \
-  --kconfig_add CONFIG_CMA=y --kconfig_add CONFIG_CPU_FREQ=y \
-  "${kadd[@]}" 'raspberrypi-acpi*') >"$work/kunit.log" 2>&1; then
+elif (cd "$wt" && for g in "${kunit_globs[@]}"; do
+  python3 tools/testing/kunit/kunit.py run --arch=arm64 \
+    --cross_compile="$CROSS_COMPILE" --build_dir="$work/kunit" --jobs="$jobs" \
+    --kconfig_add CONFIG_EFI=y --kconfig_add CONFIG_ACPI=y \
+    --kconfig_add CONFIG_COMPILE_TEST=y --kconfig_add CONFIG_GCC_PLUGINS=n \
+    --kconfig_add CONFIG_CMA=y --kconfig_add CONFIG_CPU_FREQ=y --kconfig_add CONFIG_GPIOLIB=y \
+    "${kadd[@]}" "$g" || exit 1
+done) >"$work/kunit.log" 2>&1; then
   report PASS "$short" kunit
 else
   report FAIL "$short" "kunit (see $work/kunit.log)"
