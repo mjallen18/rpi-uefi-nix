@@ -35,13 +35,13 @@ in
       gh "tianocore" "edk2-non-osi" "7ac12d81e02b323bffdf1ef3c188ea33c2185c91"
         "sha256-lX+2Ayul8o4fyM2THN0s6kNqSojRAqUtn8fxU/GeY+o=";
     edk2-platforms =
-      gh "mjallen18" "edk2-platforms" "490677f7331c27543118a49a132356d4282c2165"
-        "sha256-Qn7f0O7pMmWwyiW8IX3Vgdriw4dPDb1DrpgPF1vDS4I=";
+      gh "mjallen18" "edk2-platforms" "78c2a0d281b0c738890841c6d913325a317aad05"
+        "sha256-xX7/+1va3e0NuafQ6q+PfkMA+0V+R0R+Xsye7Ck0/mI=";
     # Commit time of the edk2-platforms pin above; bump them together.
     # RpiRtcLib treats it as the earliest valid clock time, and upstream
     # stamps the build time there instead (`date +%s`), which made every
     # build differ.
-    buildEpoch = 1796664921;
+    buildEpoch = 1796700419;
     inherit arm-trusted-firmware;
   };
 
