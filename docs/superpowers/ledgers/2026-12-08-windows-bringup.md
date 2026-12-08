@@ -33,3 +33,21 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
   Microsoft's documented "no target, bus only" convention. Not a hazard
   for Windows; the speed-0 cleanup stays in project 6. — Cost if wrong:
   RHPX fails to start; header buses are a non-goal anyway.
+- Ruling: saved-settings = correct, read from the UEFI variables on NixOS
+  instead of the setup screen (efivars, 2026-12-08):
+  `AcpiPcieEcamCompatMode` = 6 (`ACPI_PCIE_ECAM_COMPAT_MODE_NXPMX6_GRAVITON`,
+  "Auto (NXPMX6 / AMAZON GRAVITON)"), `SystemTableMode` = 0 (ACPI),
+  `BootOrder` 0000,0003,0004,0002,0001, `Timeout` 5. — These are the
+  values setup would show, without depending on the console. — Cost if
+  wrong: none; setup reads the same variables.
+- Finding: setup could not be reached over the NanoKVM. Esc at the logo
+  and keys in systemd-boot had no visible effect; several key writes failed
+  with `write /dev/hidg0: i/o timeout` while the firmware ran (the NanoKVM
+  enumerates fine under Linux: `3346:1009 sipeed NanoKVM`). NanoKVM
+  screenshots also lagged the real state by tens of seconds, so "no
+  effect" is not proven. `systemctl reboot --firmware-setup` set
+  OsIndications (supported = 0x41) and the firmware cleared it but booted
+  normally instead of entering setup. — Task 4 needs a keyboard in Windows
+  Setup: resolve with the user before it (physical keyboard, or debug the
+  NanoKVM pre-OS HID). The OsIndications behaviour is a firmware item to
+  check later, not part of this plan.
