@@ -106,3 +106,23 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
   writeShellApplication), and `nix fmt` made no changes. ready-check was
   not run.
 - Pending: step 8 (deploy and a reboot check). Both are asked for first.
+- Deployed #332 to pi5 (user approved). The unit was not started by the
+  switch; started by hand, it created Boot0005 `NixOS` and put it first.
+- **Finding (blocks the plan as written): UEFI variables written from the
+  running OS do not persist across a reboot.** After the reboot,
+  `BootCurrent` was 0003, not 0005. The service log for that boot shows it
+  had to create the entry *again* (`efibootmgr -c …` at 17:45:03), so the
+  firmware never saw Boot0005. `RPI_EFI.fd`'s mtime (17:44:02) is the
+  deploy's reinstall, from before the first entry was created. The
+  file-backed store is written only at ReadyToBoot, image load and
+  firmware-side resets (`VarBlockServiceDxe.c` ~216–272), all during boot
+  services. A write after ExitBootServices changes only the RAM copy, and
+  the next boot reloads the file. (The memory note
+  `pi5-edk2-nvram-fat-readonly` had flagged this as "probably, unverified";
+  it is now verified.)
+  - Effects: `efibootmgr -n` (the BootNext plan from Task 2's ruling) won't
+    work; Windows' `bcdboot` entry and its BootOrder/BootNext changes will
+    be dropped too; the boot-order service is harmless but re-creates its
+    entry every boot. NixOS stays the default no matter what Windows does.
+  - Stopped to ask the user: every way forward from here is a design
+    choice (firmware fix, a Linux-side store writer, or a keyboard at boot).
