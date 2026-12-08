@@ -1,7 +1,7 @@
-From 3bbad6f2a1eecd448e65b5e434e31fb1e3230b64 Mon Sep 17 00:00:00 2001
+From fa7d2984bfbe3bd5c2c1a4de98bd40a7fc630014 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Mon, 7 Dec 2026 10:37:46 -0600
-Subject: [PATCH 17/22] gpio: brcmstb: use the bank as interrupt chip data
+Subject: [PATCH 17/23] gpio: brcmstb: use the bank as interrupt chip data
 
 Every interrupt callback looks its bank up through gpiochip_get_data()
 on the bank's gpio_chip, which only works while that chip is registered.
@@ -9,6 +9,7 @@ Store the bank itself as the interrupt's chip data instead; the
 callbacks need nothing else from the gpio_chip. No functional change.
 
 Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/gpio/gpio-brcmstb.c | 20 +++++++-------------
  1 file changed, 7 insertions(+), 13 deletions(-)

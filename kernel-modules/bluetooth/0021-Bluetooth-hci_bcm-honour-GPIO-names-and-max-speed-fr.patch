@@ -1,7 +1,7 @@
-From d7fe81d3d812a5a76c28be4a998a771317cce662 Mon Sep 17 00:00:00 2001
+From 79cc1dd1e2f26d0e129c19d4a8bb7114b5e02315 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Mon, 7 Dec 2026 11:06:12 -0600
-Subject: [PATCH 21/22] Bluetooth: hci_bcm: honour GPIO names and max-speed
+Subject: [PATCH 21/23] Bluetooth: hci_bcm: honour GPIO names and max-speed
  from ACPI _DSD
 
 bcm_acpi_probe() always installs a driver GPIO mapping that guesses
@@ -17,7 +17,12 @@ GPIOs, as the devicetree binding does. Also let a "max-speed" property,
 as in the devicetree binding, override the 4 Mbit/s operating speed that
 the UartSerialBusV2 resource otherwise implies.
 
+Tested on a Raspberry Pi 5 booting with ACPI, whose BTH0 names only
+shutdown-gpios: BT_ON is requested as "shutdown" and the driver no
+longer warns about the GPIO count.
+
 Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/bluetooth/hci_bcm.c | 18 ++++++++++++++++++
  1 file changed, 18 insertions(+)

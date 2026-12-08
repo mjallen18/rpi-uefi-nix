@@ -1,7 +1,7 @@
-From 2baadfcfa27cce3e45dfd22c737f030ae4b66949 Mon Sep 17 00:00:00 2001
+From 27929ef4c00e8af81baacba42dd7fbf155ba27b7 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Mon, 7 Dec 2026 10:37:46 -0600
-Subject: [PATCH 16/22] gpio: brcmstb: read bank widths through device
+Subject: [PATCH 16/23] gpio: brcmstb: read bank widths through device
  properties
 
 The bank widths are the only firmware property the driver needs to lay
@@ -10,6 +10,7 @@ helpers, so that a firmware node other than a devicetree one can supply
 them. No functional change on devicetree systems.
 
 Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/gpio/gpio-brcmstb.c | 23 +++++++++++++++++++----
  1 file changed, 19 insertions(+), 4 deletions(-)

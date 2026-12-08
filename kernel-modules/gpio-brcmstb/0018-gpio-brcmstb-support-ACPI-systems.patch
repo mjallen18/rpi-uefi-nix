@@ -1,7 +1,7 @@
-From ccf24d2d1701ee77ec1d8a6b42c81f64118224a1 Mon Sep 17 00:00:00 2001
+From d6edc8d67f9f47c8f3690de3421427434e953461 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Mon, 7 Dec 2026 10:38:30 -0600
-Subject: [PATCH 18/22] gpio: brcmstb: support ACPI systems
+Subject: [PATCH 18/23] gpio: brcmstb: support ACPI systems
 
 The Raspberry Pi 5's ACPI firmware describes BCM2712's two GPIO blocks
 as RPI1020, with the bank widths in a _DSD "brcm,gpio-bank-widths"
@@ -25,7 +25,14 @@ ACPI event GPIOs (_AEI) after the domain exists, as gpio-mb86s7x does.
 
 A KUnit suite covers the line numbering.
 
+Tested on a Raspberry Pi 5 (BCM2712 D0) booting its UEFI firmware with
+ACPI: both GIO blocks register, the power button's _AEI event on GPIO 20
+is requested, hci_bcm drives the Bluetooth radio's BT_ON (GPIO 29)
+through the chip, and Wi-Fi's WL_ON and SDIO pins keep the state the
+firmware left.
+
 Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  MAINTAINERS                      |   1 +
  drivers/gpio/Kconfig             |  11 +-

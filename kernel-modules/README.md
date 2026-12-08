@@ -9,7 +9,7 @@ only with `hardware.rpi-uefi.acpi.enable`:
 | `pinctrl-rp1/` | `pinctrl-rp1-acpi.nix`  | RP1 GPIO and its interrupts     |
 | `v3d/`         | `v3d-acpi.nix`          | VideoCore VII GPU (`v3d`)       |
 | `raspberrypi-acpi/` | `raspberrypi-acpi.nix` | VideoCore mailbox owner (`raspberrypi-acpi`: RTC region, handoff) and its cpufreq client (`raspberrypi-acpi-cpufreq`); both new drivers |
-| `bluetooth/`   | `bluetooth-acpi.nix`    | CYW43455 Bluetooth (`hci_uart`'s `hci_bcm`): `_DSD` GPIO names and `max-speed`, the `RPI1017` ID |
+| `bluetooth/`   | `bluetooth-acpi.nix`    | CYW43455 Bluetooth (`hci_uart`'s `hci_bcm`): `_DSD` GPIO names and `max-speed`, the `RPI1017` ID; `btbcm`: the radio's default address |
 | `acpi-scan/`   | none: `boot.kernelPatches` | `drivers/acpi/scan.c`: honour `_DEP` on the mailbox (built in, so the module's kernel is rebuilt) |
 | `gpio-brcmstb/` | none: `boot.kernelPatches` | BCM2712 GPIO (`GIO0`/`GIO1`) under ACPI, built in |
 | `8250-bcm7271/` | none: `boot.kernelPatches` | BCM2712 Bluetooth UART (`BTU0`) under ACPI, built in |
@@ -22,7 +22,7 @@ The patches are one series, developed as a kernel branch and exported with
 `git format-patch`. Don't edit the `.patch` files by hand.
 
 - Tree: `~/Projects/linux` (linux-stable), branch `rpi5-acpi`
-- Exported from: `a43da1937` (22 patches)
+- Exported from: `9ea463d6b` (23 patches)
 - Base: `v7.3.7`, the mainline tag the flake's `linuxPackages_latest` is
   built from. When nixpkgs moves to a new tag, rebase the branch onto it.
 
