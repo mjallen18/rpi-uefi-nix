@@ -51,3 +51,20 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
   Setup: resolve with the user before it (physical keyboard, or debug the
   NanoKVM pre-OS HID). The OsIndications behaviour is a firmware item to
   check later, not part of this plan.
+
+## Task 2: Hide the firmware partition from Windows
+
+- Before: `sfdisk -d` saved to the session scratchpad. p1 type
+  EBD0A0A2-… (basic data), no attribute bits set.
+- Ruling: GPT bits 62/63 can't affect the firmware's variable store. The
+  file-backed NVRAM (`VarBlockServiceDxe/FileNvram.c`, ~line 159) opens
+  every SimpleFileSystem volume and looks for its two store files by name;
+  it saves only when exactly one volume holds a matching store
+  (`Match != 1` → no save). It never looks at the partition type or the
+  attributes, and EDK2's partition driver doesn't hide basic-data
+  partitions for bits 62/63 (Microsoft-defined, type-specific). — Go ahead
+  with the attribute change. — Cost if wrong: settings stop saving;
+  clearing the two bits undoes it.
+- Note for Task 4: no copy of the store files may ever land on another
+  volume (the Windows ESP, the installer USB). A second match makes the
+  firmware stop saving settings.
