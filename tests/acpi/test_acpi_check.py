@@ -108,6 +108,16 @@ class AcpiCheckTest(unittest.TestCase):
                                                   "properties": {"phy-mode": "rgmii-id"}}}})
         self.assertEqual(r.returncode, 0, r.stdout)
 
+    def test_linux_dsd_types_flag_buffers(self):
+        # Linux's acpi_property_value_ok() drops a device's whole property
+        # set when one value is a Buffer or a package holding anything but
+        # integers, strings and references.
+        r = self.check({"linux_dsd_types": True})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FAIL RP1B.ETH0 linux_dsd_types local-mac-address", r.stdout)
+        self.assertNotIn("bank-widths", r.stdout)
+        self.assertNotIn("reset-gpios", r.stdout)
+
     def test_name_value_checked(self):
         r = self.check({"names": {"WOSF": 1}})
         self.assertEqual(r.returncode, 1)

@@ -156,6 +156,10 @@ def parse_text(text, devices, names):
                     capture = None
 
 
+class Buffer(list):
+    """A Buffer's bytes; compares equal to the plain list of them."""
+
+
 AGGREGATE = re.compile(r"(Package|Buffer)\s*\([^)]*\)\s*\{")
 
 
@@ -163,7 +167,7 @@ def aggregate_value(text, i):
     """The Package/Buffer at text[i] as a list (nested packages as lists,
     references as their name), and the index just past its closing brace."""
     m = AGGREGATE.match(text, i)
-    items, i = [], m.end()
+    items, i = (Buffer() if m.group(1) == "Buffer" else []), m.end()
     while True:
         while i < len(text) and text[i] in " \t\r\n,":
             i += 1
@@ -180,6 +184,16 @@ def aggregate_value(text, i):
             if isinstance(value, str):
                 value = value.lstrip("^\\")
         items.append(value)
+
+
+def linux_value_ok(value):
+    """Linux's acpi_property_value_ok(): an integer, string or reference, or
+    a package of those. Anything else voids the device's whole _DSD."""
+    if isinstance(value, Buffer):
+        return False
+    if isinstance(value, list):
+        return not any(isinstance(v, list) for v in value)
+    return True
 
 
 def finish(capture, dev):
@@ -208,6 +222,8 @@ def finish(capture, dev):
             for entry in aggregate_value(text, m.start())[0]:
                 if isinstance(entry, list) and len(entry) == 2 and isinstance(entry[0], str):
                     props[entry[0]] = entry[1]
+                    if not linux_value_ok(entry[1]):
+                        dev.setdefault("linux_bad", []).append(entry[0])
         if "compatible" in props:
             dev["compatible"] = props.pop("compatible")
         dev["properties"] = props
@@ -261,6 +277,14 @@ def check(dsl_dir, expect_path):
         if "sta_uses" in want:
             report(want["sta_uses"] in dev.get("sta", ""), f"{key} sta_uses {want['sta_uses']}",
                    "no _STA referencing it")
+
+    if expect.get("linux_dsd_types"):
+        bad = [(p, k) for p, dev in sorted(devices.items()) for k in dev.get("linux_bad", [])]
+        for p, k in bad:
+            key = p[4:] if p.startswith("_SB.") else p
+            report(False, f"{key} linux_dsd_types {k}", "Linux ignores this device's _DSD")
+        if not bad:
+            report(True, "linux_dsd_types")
 
     if expect.get("unique_hid_uid"):
         seen = {}

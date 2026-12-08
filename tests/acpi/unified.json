@@ -8,7 +8,7 @@
           103,
           69,
           35,
-          1,
+          171,
           239
         ],
         "max-speed": 3000000,
@@ -191,6 +191,7 @@
       "sta_uses": "WOSF"
     }
   },
+  "linux_dsd_types": true,
   "names": {
     "WOSF": 0
   },
