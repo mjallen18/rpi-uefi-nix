@@ -87,3 +87,22 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
 - Plan deviation, carried into Tasks 4, 6 and 7: "firmware boot menu" in
   the plan now means "`BootNext` from NixOS". STATUS documents it that way
   until the NanoKVM's keyboard before the OS is fixed (a later item).
+
+## Task 3: NixOS boot entry kept first
+
+- RED: the 5 planned fixture cases plus a sixth, `nixos_not_in_order`,
+  all failed with status 127 (the script didn't exist yet). GREEN: 6/6
+  PASS.
+- Ruling: added `nixos_not_in_order`, for an entry that exists but is
+  missing from `BootOrder`; the script puts it at the front. — Firmware
+  that rebuilds the order can drop an entry. — Cost if wrong: none; the
+  entry is still put first.
+- Live dry run on pi5: the real `efibootmgr` listing (no NixOS entry yet)
+  gives `-c -d /dev/nvme0n1 -p 2 -L NixOS -l \EFI\systemd\systemd-bootaa64.efi`.
+  The ESP was resolved from the partition label, and the file exists on
+  p2.
+- nix-config branch `pi5-nixos-boot-first` f7d86bb0, draft PR #332.
+  `nix eval` of pi5's toplevel works, the unit builds (shellcheck runs via
+  writeShellApplication), and `nix fmt` made no changes. ready-check was
+  not run.
+- Pending: step 8 (deploy and a reboot check). Both are asked for first.
