@@ -68,3 +68,22 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
 - Note for Task 4: no copy of the store files may ever land on another
   volume (the Windows ESP, the installer USB). A second match makes the
   firmware stop saving settings.
+- Done (user approved): `sfdisk --part-attrs /dev/nvme0n1 1 62,63`. The
+  only `sfdisk -d` difference is p1's `attrs="GUID:62,63"`. (A first try
+  with `sgdisk` failed before writing anything, because `nix build` printed
+  two outputs.)
+- Verified after a reboot: `AcpiPcieEcamCompatMode` 6, `SystemTableMode` 0
+  and BootOrder are unchanged, so the firmware still found its store. A
+  missing store would have brought back the compiled default (ECAM 3).
+  `rpi-uefi-report`: 0 failed.
+- Ruling (user, 2026-12-08): no keyboard input before the OS is needed.
+  Booting the installer, and Windows itself, is done by setting a one-shot
+  `BootNext` from NixOS (`efibootmgr -n <entry>`) and then rebooting; the
+  user OK'd `BootNext` changes as needed. The default boot order is never
+  touched for this. Each reboot is still asked for. — Windows Setup and
+  Windows have their own USB HID drivers, as Linux does. — Cost if wrong:
+  if the firmware ignores `BootNext`, the reboot lands in NixOS and we
+  look at the firmware's boot manager instead.
+- Plan deviation, carried into Tasks 4, 6 and 7: "firmware boot menu" in
+  the plan now means "`BootNext` from NixOS". STATUS documents it that way
+  until the NanoKVM's keyboard before the OS is fixed (a later item).
