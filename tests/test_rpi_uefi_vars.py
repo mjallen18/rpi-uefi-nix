@@ -12,6 +12,8 @@ import tempfile
 import unittest
 import uuid
 
+sys.dont_write_bytecode = True
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "..", "pkgs", "rpi-uefi-vars.py")
 spec = importlib.util.spec_from_file_location("rpi_uefi_vars", TOOL)
