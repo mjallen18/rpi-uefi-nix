@@ -241,3 +241,48 @@ Windows actually trips on (*my call*, user agreed).
 - Wi-Fi under Windows is not tested here.
 - "Daily use" is judged by the user in a one-hour soak, not a long-term
   stability run.
+
+## Amendment (2026-12-08): persisting variables written by an OS
+
+Found in Task 3: the firmware writes its variable store to `RPI_EFI.fd`
+only during boot services (ReadyToBoot, image load, firmware resets). A
+variable that an OS writes at runtime (`efibootmgr`, `bcdboot`) is lost at
+the next reboot. That breaks the boot-order service and the plan to boot
+the installer, and Windows, with `BootNext`. The NanoKVM keyboard doesn't
+work before the OS either.
+
+The user chose a Linux-side tool (2026-12-08). A firmware fix stays a later
+item.
+
+- **`rpi-uefi-vars persist NAME...`** (flake, `pkgs/`). For each name it
+  reads the live variable from `/sys/firmware/efi/efivars` (EFI global
+  GUID). It writes the variable into the authenticated variable store in
+  `RPI_EFI.fd`: append a new record with state VAR_ADDED and mark the old
+  record VAR_DELETED. A name that has no live variable is marked deleted.
+  Before and after writing, it checks the FV header (`_FVH`, checksum) and
+  the store header (auth GUID, formatted/healthy). It writes a temporary
+  file in the same directory, fsyncs it and renames it over the original;
+  if the store is full or invalid it writes nothing. It never touches
+  anything outside the NV region. The offset and length come from the FV
+  header found at the image's known NV base (0x3b0000 on RPi5, 0x20000
+  long), not from hard-coded record positions.
+- **Uses:**
+  - the nix-config boot-order service runs `persist BootOrder Boot<NixOS>`
+    after it changes anything;
+  - booting the installer or Windows once is
+    `efibootmgr -n <n> && rpi-uefi-vars persist BootNext`.
+  
+  Windows' own runtime writes stay volatile, which suits "NixOS is the
+  default". The cost is that a Windows update's restarts land in NixOS, and
+  the user sends them back to Windows with the same one-shot command
+  (*my call*; part two may add damian's file-backed NVRAM mode with his
+  `pi5-nvram` driver if that turns out to matter).
+- **Rejected:**
+  - Enabling the firmware's unused file-backed mode (`FILE_NVRAM`, the
+    `RPI_NV0/1.bin` slots, the `RpiNvramFileSnapshot` export) needs a
+    firmware build flag, a config.txt initramfs entry, seeding the slot
+    files and an agent on each OS. It is bigger, and nobody uses it today:
+    damian's own config.txt doesn't enable it.
+  - A firmware-side fix that keeps the runtime changes in memory across a
+    reset depends on the Pi 5 keeping DRAM through a reboot, which is
+    unverified.

@@ -84,17 +84,38 @@
 - [ ] **Step 7: Eval and PR.** `nix eval git+file:///etc/nixos#nixosConfigurations.pi5.config.system.build.toplevel.drvPath`; `nix fmt` on touched files; branch off `origin/main`, commit, push, draft Gitea PR (ready-check not run).
 - [ ] **Step 8: Deploy (ask first; user deploys or approves).** After switch: `systemctl status nixos-boot-first` succeeded; `efibootmgr` shows `NixOS` first. Reboot (ask first): NixOS boots through the new entry (`BootCurrent` = the NixOS number). Ledger and commit.
 
+### Task 3b: Persist OS-written variables (`rpi-uefi-vars`)
+
+Added 2026-12-08 (spec amendment). Task 3's live check is finished after this.
+
+**Files:**
+- Create: `pkgs/rpi-uefi-vars.py`, `pkgs/rpi-uefi-vars.nix`
+- Create: `tests/test_rpi_uefi_vars.py` (synthetic FV fixture built in the test; never the user's store)
+- Modify: `flake.nix` (package + check), `modules/default.nix` (install the tool with the module)
+- Modify (nix-config, PR #332): `modules/hosts/pi5-nixos-first.sh` calls `rpi-uefi-vars persist` after any change
+
+**Interfaces:**
+- Produces: CLI `rpi-uefi-vars [--image PATH] [--efivars DIR] persist NAME...` (exit 0 when written or nothing to do, 1 on an invalid or full store, with nothing written); `--image` defaults to `<hardware.rpi-uefi firmware dir>/RPI_EFI.fd`; `--efivars` defaults to `/sys/firmware/efi/efivars`.
+
+- [ ] **Step 1: Failing tests** (`python3 -I -m unittest tests/test_rpi_uefi_vars.py`): `test_persist_new` (BootNext absent from the store → after persisting, the store has one live BootNext record equal to the efivar's data, attributes 0x7); `test_persist_replaces` (an existing BootOrder → the old record is 0x3D, the new one 0x3F, exactly one live record); `test_persist_absent_deletes` (no efivar → the record is marked 0x3D); `test_only_nv_region_changes` (bytes outside [0x3b0000, 0x3d0000) are identical); `test_full_store_writes_nothing` (a store with no room → exit 1, file unchanged); `test_bad_header_writes_nothing` (corrupted `_FVH` → exit 1, file unchanged); `test_roundtrip_parse` (parse(persist(x)) lists every pre-existing live record unchanged).
+- [ ] **Step 2: Run → FAIL** (module missing).
+- [ ] **Step 3: Implement** `pkgs/rpi-uefi-vars.py` (stdlib only): parse the FV at the NV base, the auth store header, and 60-byte auth `VARIABLE_HEADER`s (4-byte aligned); append at the first free byte (0xFF); temp file + fsync + `os.replace`.
+- [ ] **Step 4: Run → PASS.** Package it with `writers.writePython3Bin` (or the flake's style) and add it to `checks`.
+- [ ] **Step 5: Live check on pi5 (ask first: reboot).** Copy the tool over and run `persist BootOrder Boot0005` against the live file. Expected: `rpi-uefi-report` nvram rows still PASS. Reboot (ask). Expected: `BootCurrent` 0005, and the service log says nothing changed.
+- [ ] **Step 6: nix-config.** The service persists after any change; update #332; redeploy (ask); one more reboot (ask) → BootCurrent 0005 again.
+- [ ] **Step 7: Commit** the flake and nix-config work and ledger it. The flake commit stays local until the user pushes; nix-config pins the flake input only after the push.
+
 ### Task 4: Install Windows on its own ESP
 
 **Files:** ledger only.
 
 - [ ] **Step 1: Record before (pi5, NixOS).** `sfdisk -d`, `ls -laR /boot` (p2) and the free-space start sector, copied to the scratchpad.
-- [ ] **Step 2: Boot the installer (ask first: reboot).** Firmware boot menu → `UEFI USB SanDisk` (WINARM). Screenshot Setup's first screen. If it bugchecks or hangs: go to Task 5 with the stop code.
+- [ ] **Step 2: Boot the installer (ask first: reboot).** `efibootmgr -n 0001 && rpi-uefi-vars persist BootNext` (the USB entry; recheck its number), then reboot. Screenshot Setup's first screen. If it bugchecks or hangs: go to Task 5 with the stop code.
 - [ ] **Step 3: Command prompt.** Shift+F10. `diskpart` → `list disk`, `select disk <NVMe>`, `list partition`, `list volume`. Screenshot. Identify the NVMe by size (931 GB) and its three existing partitions; nothing gets a letter changed.
 - [ ] **Step 4: Partition (ask first: disk write).** In the free space only: `create partition efi size=300`, `format quick fs=fat32 label=WINESP`, `assign letter=S`; `create partition msr size=16`; `create partition primary`, `format quick fs=ntfs label=Windows`, `assign letter=W`. Then `list volume` and screenshot: S and W are the new ones, nothing else changed.
 - [ ] **Step 5: Apply and make bootable (ask first: disk write).** Find the image on the USB (`dir <usb>:\sources\install.*`), `dism /Get-WimInfo /WimFile:<file>` to pick the edition (user chooses), `dism /Apply-Image /ImageFile:<file> /Index:<n> /ApplyDir:W:\`, then `bcdboot W:\Windows /s S: /f UEFI`. Screenshot each result.
 - [ ] **Step 6: Check NixOS's side first (ask first: reboot).** Boot NixOS from the firmware boot menu. Compare with step 1: p1–p3 lines in `sfdisk -d` identical (new p4–p6 added), p2 file list identical. `rpi-uefi-report` 0 failed. Then confirm `nixos-boot-first` moved NixOS back in front of "Windows Boot Manager".
-- [ ] **Step 7: First Windows boot and OOBE (ask first: reboot; user at the keyboard).** Firmware boot menu → Windows Boot Manager. If it bugchecks: Task 5. OOBE without network (Shift+F10 → `oobe\bypassnro` or the build's equivalent); the user enters account details. Reach the desktop; screenshot. Then reboot from Windows without choosing: expected NixOS (live check of Review Focus 3). Ledger and commit.
+- [ ] **Step 7: First Windows boot and OOBE (ask first: reboot; user at the keyboard).** `efibootmgr -n <Windows Boot Manager>` + `rpi-uefi-vars persist BootNext <entry>`-style one-shot (Task 3b), then reboot. If it bugchecks: Task 5. OOBE without network (Shift+F10 → `oobe\bypassnro` or the build's equivalent); the user enters account details. Reach the desktop; screenshot. Then reboot from Windows without choosing: expected NixOS (live check of Review Focus 3). Ledger and commit.
 
 ### Task 5: Firmware fixes for Windows (only if Windows fails)
 
