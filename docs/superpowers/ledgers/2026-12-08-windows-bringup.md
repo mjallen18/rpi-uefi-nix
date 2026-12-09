@@ -251,3 +251,11 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
   on p1's root, BootNext=0004 (UEFI Shell): the shell's path covers every
   FS root, so it runs unattended, dumps map/devices/drivers/devtree/pci/
   NonDiscoverable/UsbIo before and after `connect -r` to p1, then resets.
+
+## 2026-12-09 — NVMe under Windows
+
+- Finding: WinPE saw the NVMe as blank (no GPT, Disk ID 0) with the inbox stornvme. Cause: Pi 5 PCIe is non-coherent (_CCA 0) and inbox stornvme does no cache maintenance; damian's `nvme/` patch fixes DMA allocations + PRP-list cache maintenance. Our PCIe code differs from damian 313a8915f8 only trivially, so no firmware change.
+- Ruling: build the patched driver from the user's fork (mjallen18/rpi5-windows-drivers, nvme/build.py) against the stornvme.sys in our own boot.wim (10.0.26100.9278, dd01b8ac…), hardware ID PCI\VEN_1E4B&DEV_1202; sign it with a local self-signed test cert (~/.cache/winbringup/sign, never in a repo) via osslsigncode, and swap it for the inbox stornvme.sys in boot.wim index 2, with testsigning (16000049) on the Setup loader — no catalog/Inf2Cat needed on Linux — cost if wrong: one more boot cycle; SFC/Windows Update could restore the inbox binary later on the installed system, so the release's proper package install stays the long-term path.
+- Result: Disk 0 shows the real GPT, 4 partitions, 217 GB free between p3 and p4; the ~6-minute post-ExitBootServices stall did not occur (Setup up in ~2 min), so it was most likely the inbox driver timing out.
+- Note: the probe log goes to the first volume with \sources\install.swm, which is now p4 (C:), not the stick (D:).
+- Side finding (deferred): AdjustPciReservedMemory "Mem32 discovery failed (Device Error)" keeps the full Mem32 RAM reservation; safe, costs reclaimable RAM.
