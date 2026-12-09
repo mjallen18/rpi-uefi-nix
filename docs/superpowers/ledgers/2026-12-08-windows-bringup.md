@@ -150,3 +150,25 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
   from 119 to 120 records and changed 87 bytes; the size is unchanged.
 - Flake: check `rpi-uefi-vars-unit` passes; the aarch64 package builds;
   the module installs it. Commit is local (unpushed).
+- Live (user approved): backup `/boot/firmware/RPI_EFI.fd.vars-bak`;
+  `rpi-uefi-vars persist BootOrder Boot0005` → 306 bytes changed,
+  `rpi-uefi-report` 0 failed. After a reboot: `BootCurrent` 0005,
+  `BootOrder` 0005,0000,0003,…, ECAM still 6 (store accepted), the service
+  had nothing to do. **The tool works on hardware.**
+- nix-config #332 updated (18245830): after any change the service runs
+  `rpi-uefi-vars persist BootOrder Boot<n>`. Fixture tests RED (4
+  failures on the new persist line) → GREEN 6/6. The unit builds against
+  the local flake. Against the pinned flake pi5 fails to evaluate until
+  the flake bump.
+- Ruling: Task 3 step 8 and Task 3b steps 5–6 are done for the behaviour
+  that matters (BootCurrent = the NixOS entry after a reboot). pi5
+  currently runs #332's first version, which doesn't persist; that is
+  harmless, because the stored order already has NixOS first and the
+  service does nothing. The redeploy of the persisting version waits for
+  the user to push the flake (`windows-bringup`, b4aebf2/e45132e) and the
+  input bump. — Nothing in Task 4 depends on the service. — Cost if
+  wrong: none until something changes BootOrder in the file.
+- Ruling: `RPI_EFI.fd.vars-bak` stays on p1 as a rollback copy. The
+  armstub loader reads only `RPI_EFI.fd`, and the file-NVRAM slot scan
+  looks only at `RPI_NV0/1.bin` (inactive), so the extra file is inert.
+  Delete it at the end of the project.
