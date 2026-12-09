@@ -242,3 +242,12 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
   bisect. — The only USB code the old tree had and the unified one lacks.
   — Cost if wrong: one flash and reboot; fall back to the bisect.
 - Built (cross), layout + ACPI checks pass. Not flashed: needs the go.
+- a074566647 on hardware (user's go): ConInDev still UART only, and
+  BootNext=0001 still falls back to NixOS. The USB bring-up port alone
+  doesn't fix firmware USB. The dsc/fdf USB/PCIe/RP1 entries match the old
+  tree; Rp1BusDxe Start has no early exit before registration; Rp1Handoff
+  runs only at ExitBootServices.
+- Next (needs the user's go, a disk write): `startup.nsh` + `pi5diag.tag`
+  on p1's root, BootNext=0004 (UEFI Shell): the shell's path covers every
+  FS root, so it runs unattended, dumps map/devices/drivers/devtree/pci/
+  NonDiscoverable/UsbIo before and after `connect -r` to p1, then resets.
