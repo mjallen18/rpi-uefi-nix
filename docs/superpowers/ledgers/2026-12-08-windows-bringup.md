@@ -126,3 +126,27 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
     entry every boot. NixOS stays the default no matter what Windows does.
   - Stopped to ask the user: every way forward from here is a design
     choice (firmware fix, a Linux-side store writer, or a keyboard at boot).
+
+## Task 3b: rpi-uefi-vars
+
+- The user chose option A (a Linux-side tool). The spec was amended and the
+  plan has a new Task 3b (7f5f74a).
+- RED: the test module failed to import (no tool yet). GREEN: 10/10. The
+  tests cover new, replace, absent→delete, an unchanged value as a no-op,
+  only the NV region changing, a full store, a bad `_FVH`, a bad
+  checksum, keeping other records, and the same name under another GUID.
+- Ruling: deleted records get state 0x3C, the firmware's own
+  convention (in-transition AND deleted), seen on old BootOrder records
+  in pi5's real store. My first version wrote 0x3D; the tests were
+  changed to 0x3C (RED: 2 failures) and then fixed (GREEN 10/10). — The
+  firmware treats both as deleted, but matching it avoids surprises. —
+  Cost if wrong: none either way.
+- Ruling: the live store is stock EDK2: auth variable store
+  (aaf32c78-…), FV at 0x3b0000 with header length 72, 119 records, about
+  56 KB free. Records are found by walking the store, not by hard-coded
+  offsets. — Cost if wrong: the tool refuses (exit 1) and writes nothing.
+- Dry run on a scratch copy of pi5's real `RPI_EFI.fd`: persisting
+  BootOrder + BootNext (BootNext absent → nothing to do) took the store
+  from 119 to 120 records and changed 87 bytes; the size is unchanged.
+- Flake: check `rpi-uefi-vars-unit` passes; the aarch64 package builds;
+  the module installs it. Commit is local (unpushed).
