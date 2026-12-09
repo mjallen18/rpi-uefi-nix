@@ -172,3 +172,38 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
   armstub loader reads only `RPI_EFI.fd`, and the file-NVRAM slot scan
   looks only at `RPI_NV0/1.bin` (inactive), so the extra file is inert.
   Delete it at the end of the project.
+
+## Task 4 step 2: BootNext to the installer didn't boot it (2026-12-08)
+
+- Observed: `efibootmgr -n 0001` + `rpi-uefi-vars persist BootNext`, then a
+  reboot, booted NixOS (BootCurrent 0005). After boot, BootNext was gone
+  from efivars but still live (0x3F) in RPI_EFI.fd. Only BDS deletes
+  BootNext, so the firmware read it, tried Boot0001 (auto-created
+  `VenHw(…)/USB(2,0)`, the SanDisk WINARM stick; `\efi\boot\bootaa64.efi`
+  is present) and fell back. Why 0001 failed is still open.
+- Finding (root cause of the unsaved deletion, and a regression since the
+  unified firmware): the firmware has not written its variable store back
+  at all. MTC is 0x19 in RAM and 0x18 in the file; `LoaderSystemToken`
+  (written by systemd-boot every boot) has never reached the file; `.prev`
+  (2026-12-07 21:59) has the same 119 records. `ValidateStoreFile`
+  (damian's 116bb3deef) requires the file to be exactly `PcdFdSize`;
+  487850a28e set the FD to 0x3e0000 while the last region ends at 0x3d0000,
+  and the built image is 0x3d0000. So `CheckStore` fails on every volume,
+  `mFvInstance->Device` stays NULL and no dump ever happens. The October
+  NVRAM fix (FAT read-only attribute) is intact (`mattrib`: `A` only).
+- Ruling: fix the check, not the layout: edk2-platforms rpi5-unified
+  e226bb0cde accepts `Offset + FvLength <= Length <= PcdFdSize`. Shrinking
+  the FD in the .fdf would move the memory map (RaspberryPiMem.c places RAM
+  after `PcdFdSize`) and the DTB placement. — Keeps the image size, so the
+  installer's NV carry-over and `rpi-uefi-vars` keep working unchanged. —
+  Cost if wrong: still no saves; nothing worse than today, the store and
+  the file layout are untouched.
+- Ruling: cleared the stale BootNext in the file (`rpi-uefi-vars persist
+  BootNext` with none in efivars → record marked deleted). — With no
+  firmware saves it would fire on every boot, and boot the installer every
+  time once 0001 starts working. — Cost if wrong: none; BootNext is
+  one-shot by definition.
+- Deferred: `NvramFileLoad.c:38` compares a slot's FirmwareSize with
+  `PcdFdSize` the same way; FILE_NVRAM is off, so it doesn't bite yet.
+- Built locally (dev/check-unified.sh, cross): layout + damian baseline +
+  unified ACPI checks pass. Not flashed: needs the user's go.
