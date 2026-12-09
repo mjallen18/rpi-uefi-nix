@@ -227,3 +227,18 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
   rounding in the same commit is a no-op (64 GB is a power of two).
 - Experiment branch exp/pcie-link-status (3980b7ffce): that hunk undone,
   built, checks pass. Not flashed: needs the user's go.
+
+## Firmware USB: cause found (2026-12-08)
+
+- 3980b7ffce (link-status skip undone) on hardware: ConInDev still only
+  the UART terminals. Not the cause.
+- User: the NanoKVM keyboard worked at the logo on the pre-unified
+  firmware (c581cc3e6c). That tree's Rp1BusDxe has
+  `Rp1BusUsbHostBringUp` (6ba40951dd): enable the USBH0/1 microframe and
+  suspend clocks, DWC3 host mode, PHY suspend off, GFLADJ 30 MHz. The
+  unified tree has none of it (no such register anywhere).
+- Ruling: port it as-is into the unified Rp1BusDxe (rpi5-unified
+  a074566647), called before the XHCIs are registered; dropped the
+  bisect. — The only USB code the old tree had and the unified one lacks.
+  — Cost if wrong: one flash and reboot; fall back to the bisect.
+- Built (cross), layout + ACPI checks pass. Not flashed: needs the go.
