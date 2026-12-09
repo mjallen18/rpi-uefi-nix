@@ -70,7 +70,7 @@
         {
           inherit (set) edk2-rpi4 edk2-rpi5 raspberrypi-firmware;
           # Runs on the Pi, so it is aarch64 even in the x86_64 set.
-          inherit (set) rpi-uefi-report;
+          inherit (set) rpi-uefi-report rpi-uefi-vars;
           default = set.edk2-rpi5;
         }
       );
@@ -144,6 +144,16 @@
                       patch -d src -p1 --forward < "$p"
                     done
                   '') (import ./kernel-modules/builtin.nix)}
+                  touch $out
+                '';
+
+            # rpi-uefi-vars against a synthetic variable store.
+            rpi-uefi-vars-unit =
+              pkgs.runCommand "rpi-uefi-vars-unit" { nativeBuildInputs = [ pkgs.python3 ]; }
+                ''
+                  cp -r ${./pkgs} pkgs
+                  cp -r ${./tests} tests
+                  python3 -I tests/test_rpi_uefi_vars.py
                   touch $out
                 '';
 
