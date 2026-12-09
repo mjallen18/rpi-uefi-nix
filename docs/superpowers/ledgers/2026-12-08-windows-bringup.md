@@ -207,3 +207,23 @@ Plan: `docs/superpowers/plans/2026-12-08-windows-bringup.md`. Spec:
   `PcdFdSize` the same way; FILE_NVRAM is off, so it doesn't bite yet.
 - Built locally (dev/check-unified.sh, cross): layout + damian baseline +
   unified ACPI checks pass. Not flashed: needs the user's go.
+
+## Store fix on hardware; USB dead in the firmware (2026-12-08)
+
+- e226bb0cde installed on pi5 (NV carried over, old image kept as
+  `RPI_EFI.fd.pre-fix`), rebooted with the user's OK. Saves work: file
+  written during firmware boot, MTC 0x19 then 0x1a, and a BootNext=0001
+  retest left BootNext deleted (0x3D) in the file. The BootNext path is
+  correct end to end.
+- Boot0001 still fails. `ConInDev` (the input devices the firmware actually
+  connected) holds only the four UART terminal types, no USB keyboard: the
+  firmware enumerates nothing on USB. That explains both the dead NanoKVM
+  keyboard before the OS and the USB boot. The user says both worked
+  before. XhciDxe/UsbBusDxe/UsbKbDxe/UsbMassStorageDxe are in the build.
+- Suspect: 87468fdddd made `PcieInitRc` return `PcieWaitForLinkUp`'s
+  status (100 ms), and a failing segment is skipped before PciBusDxe. If
+  RP1's link on segment 2 needs longer, RP1 (and its two XHCIs) vanish in
+  UEFI while Linux, which re-inits PCIe, is unaffected. The inbound-window
+  rounding in the same commit is a no-op (64 GB is a power of two).
+- Experiment branch exp/pcie-link-status (3980b7ffce): that hunk undone,
+  built, checks pass. Not flashed: needs the user's go.
