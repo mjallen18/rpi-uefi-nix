@@ -1,7 +1,8 @@
 # Source pins. RPi5: mjallen18/edk2-platforms rpi5-unified, which is
 # damian5466's Pi 5 port (the ACPI contract his Windows drivers bind to) with
 # our Linux support on top (docs/superpowers/specs/2026-12-05-pi5-unified-
-# firmware-design.md), built with damian's edk2. RPi4 builds from upstream
+# firmware-design.md), built with damian's edk2 rpi5-dev as pushed to
+# mjallen18/edk2. RPi4 builds from upstream
 # tianocore except edk2-platforms, which comes from the fork's
 # rpi4-armmonitorlib branch (upstream RPi4.dsc lacks an ArmMonitorLib mapping
 # for DXE drivers).
@@ -24,8 +25,10 @@ let
 in
 {
   rpi5 = {
+    # mjallen18/edk2 rpi5-dev: damian5466's rpi5-dev (Pi 5 UART, boot
+    # handoff, SD voltage switching), pushed to the fork unchanged.
     edk2 = fetchFromGitHub {
-      owner = "damian5466";
+      owner = "mjallen18";
       repo = "edk2";
       rev = "27c25ae159ddd131ae435315e6d59ba9c6e8e049";
       hash = "sha256-wVfiT8kf7MyWIcMkH6z0rKTw2df9YY37LORQvT6dKac=";
