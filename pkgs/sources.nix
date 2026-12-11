@@ -1,8 +1,8 @@
-# Source pins. RPi5: mjallen18/edk2-platforms rpi5-unified, which is
-# damian5466's Pi 5 port (the ACPI contract his Windows drivers bind to) with
-# our Linux support on top (docs/superpowers/specs/2026-12-05-pi5-unified-
-# firmware-design.md), built with damian's edk2 rpi5-dev as pushed to
-# mjallen18/edk2. RPi4 builds from upstream
+# Source pins. RPi5: mjallen18/edk2-platforms rpi5-edk2-master, which is
+# rpi5-unified (damian5466's Pi 5 port, the ACPI contract his Windows
+# drivers bind to, with our Linux support on top: docs/superpowers/specs/
+# 2026-12-05-pi5-unified-firmware-design.md) ported to current edk2, built
+# with mjallen18/edk2 master. RPi4 builds from upstream
 # tianocore except edk2-platforms, which comes from the fork's
 # rpi4-armmonitorlib branch (upstream RPi4.dsc lacks an ArmMonitorLib mapping
 # for DXE drivers).
@@ -25,26 +25,26 @@ let
 in
 {
   rpi5 = {
-    # mjallen18/edk2 rpi5-dev: damian5466's rpi5-dev (Pi 5 UART, boot
-    # handoff, SD voltage switching), pushed to the fork unchanged.
+    # mjallen18/edk2 master: tianocore master with damian5466's rpi5-dev
+    # (27c25ae159: Pi 5 UART, boot handoff, SD voltage switching) merged in.
     edk2 = fetchFromGitHub {
       owner = "mjallen18";
       repo = "edk2";
-      rev = "27c25ae159ddd131ae435315e6d59ba9c6e8e049";
-      hash = "sha256-wVfiT8kf7MyWIcMkH6z0rKTw2df9YY37LORQvT6dKac=";
+      rev = "dd7d03354bafc0f1ed417a9b0c11490ec1f0fb06";
+      hash = "sha256-Booh5bdDJFvaNIKDHW0BIG1K0ll7bfkpvS0hh0fB4Dg=";
       fetchSubmodules = true;
     };
     edk2-non-osi =
       gh "tianocore" "edk2-non-osi" "7ac12d81e02b323bffdf1ef3c188ea33c2185c91"
         "sha256-lX+2Ayul8o4fyM2THN0s6kNqSojRAqUtn8fxU/GeY+o=";
     edk2-platforms =
-      gh "mjallen18" "edk2-platforms" "78c2a0d281b0c738890841c6d913325a317aad05"
-        "sha256-xX7/+1va3e0NuafQ6q+PfkMA+0V+R0R+Xsye7Ck0/mI=";
+      gh "mjallen18" "edk2-platforms" "cca20ddb393761c36dddff851a927586ba0e7629"
+        "sha256-5/CGkDKP3UjC056Czcb2qPbPhh9bzHsFL+PVhOJiuOk=";
     # Commit time of the edk2-platforms pin above; bump them together.
     # RpiRtcLib treats it as the earliest valid clock time, and upstream
     # stamps the build time there instead (`date +%s`), which made every
     # build differ.
-    buildEpoch = 1796700419;
+    buildEpoch = 1796956650;
     inherit arm-trusted-firmware;
   };
 

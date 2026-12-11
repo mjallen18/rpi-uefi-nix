@@ -9,11 +9,15 @@ from nixpkgs `linuxPackages_latest`) unless noted.
 - **No**: known not to work.
 
 "Verified" is when it was last seen working and on which firmware. The
-current pin is edk2-platforms `d11f413aaa` (branch `rpi5-unified`):
+current pin is edk2-platforms `cca20ddb39` (branch `rpi5-edk2-master`):
 damian5466's Pi 5 port, whose ACPI contract his Windows drivers bind to,
-with this project's Linux support added on top. Rows whose date carries
-`d11f413aaa` were verified on it; the others come from earlier firmware,
-built from mjallen18's own port. See `docs/superpowers/specs/2026-12-05-pi5-unified-firmware-design.md`.
+with this project's Linux support added on top (`rpi5-unified`), ported to
+build on current edk2 (mjallen18/edk2 `master` `dd7d03354b`, which carries
+damian5466's `rpi5-dev` patch). Its ACPI tables are identical to
+`78c2a0d281`'s, but no row has been verified on it yet. Rows carrying
+`78c2a0d281`, `d11f413aaa` or another `rpi5-unified` commit were verified on
+that branch with damian5466's older edk2 (`27c25ae159`); the others come
+from earlier firmware, built from mjallen18's own port. See `docs/superpowers/specs/2026-12-05-pi5-unified-firmware-design.md`.
 
 ## Checking a board
 
