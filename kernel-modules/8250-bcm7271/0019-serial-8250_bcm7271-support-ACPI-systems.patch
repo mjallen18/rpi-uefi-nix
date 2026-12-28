@@ -1,7 +1,7 @@
-From 538e4636b3813e9bd9474765c34193ea9420384f Mon Sep 17 00:00:00 2001
+From de334340a4dd0104226f06489b1f7acd8b57698e Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Mon, 7 Dec 2026 10:56:37 -0600
-Subject: [PATCH 20/23] serial: 8250_bcm7271: support ACPI systems
+Subject: [PATCH 19/22] serial: 8250_bcm7271: support ACPI systems
 
 The Raspberry Pi 5's ACPI firmware describes BCM2712's Bluetooth UART,
 a BCM7271-style 8250, as RPI1016: its registers as a single unnamed
@@ -19,14 +19,13 @@ Tested on a Raspberry Pi 5 booting with ACPI: the Bluetooth UART binds
 and carried a 30-minute A2DP stream to the CYW43455 (83 MB) with no
 overruns.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/tty/serial/8250/8250_bcm7271.c | 14 ++++++++++++++
  1 file changed, 14 insertions(+)
 
 diff --git a/drivers/tty/serial/8250/8250_bcm7271.c b/drivers/tty/serial/8250/8250_bcm7271.c
-index 190f38afa..08f8a8630 100644
+index 23cb3d7bda63..ad45b112e4d5 100644
 --- a/drivers/tty/serial/8250/8250_bcm7271.c
 +++ b/drivers/tty/serial/8250/8250_bcm7271.c
 @@ -890,6 +890,13 @@ static const struct of_device_id brcmuart_dt_ids[] = {
@@ -43,7 +42,7 @@ index 190f38afa..08f8a8630 100644
  static void brcmuart_free_bufs(struct device *dev, struct brcmuart_priv *priv)
  {
  	if (priv->rx_bufs)
-@@ -979,6 +986,12 @@ static int brcmuart_probe(struct platform_device *pdev)
+@@ -977,6 +984,12 @@ static int brcmuart_probe(struct platform_device *pdev)
  	for (x = 0; x < REGS_MAX; x++) {
  		regs = platform_get_resource_byname(pdev, IORESOURCE_MEM,
  						reg_names[x]);
@@ -56,7 +55,7 @@ index 190f38afa..08f8a8630 100644
  		if (!regs)
  			break;
  		priv->regs[x] =	devm_ioremap(dev, regs->start,
-@@ -1197,6 +1210,7 @@ static struct platform_driver brcmuart_platform_driver = {
+@@ -1193,6 +1206,7 @@ static struct platform_driver brcmuart_platform_driver = {
  		.name	= "bcm7271-uart",
  		.pm		= &brcmuart_dev_pm_ops,
  		.of_match_table = brcmuart_dt_ids,

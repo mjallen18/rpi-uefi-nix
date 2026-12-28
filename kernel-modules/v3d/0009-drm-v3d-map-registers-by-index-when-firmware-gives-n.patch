@@ -1,7 +1,7 @@
-From 37f3aca5ae476672511e329c9aed5a7d17865ca1 Mon Sep 17 00:00:00 2001
+From 363f2f5ee4953cbcf068789d01aecd2c05a4a17f Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:58:42 -0600
-Subject: [PATCH 09/11] drm/v3d: map registers by index when firmware gives no
+Subject: [PATCH 09/22] drm/v3d: map registers by index when firmware gives no
  names
 
 V3D looks its register blocks up by name, from "reg-names". Firmware
@@ -17,14 +17,13 @@ the others have none.
 The binding requires "reg-names", so devicetree systems keep looking
 the blocks up by name. No functional change for them.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/gpu/drm/v3d/v3d_drv.c | 31 ++++++++++++++++++++++---------
  1 file changed, 22 insertions(+), 9 deletions(-)
 
 diff --git a/drivers/gpu/drm/v3d/v3d_drv.c b/drivers/gpu/drm/v3d/v3d_drv.c
-index e2baae83b..05a340eff 100644
+index e2baae83b15b..05a340effe35 100644
 --- a/drivers/gpu/drm/v3d/v3d_drv.c
 +++ b/drivers/gpu/drm/v3d/v3d_drv.c
 @@ -303,10 +303,21 @@ static const struct of_device_id v3d_of_match[] = {

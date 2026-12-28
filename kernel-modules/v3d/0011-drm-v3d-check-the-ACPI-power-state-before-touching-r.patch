@@ -1,7 +1,7 @@
-From 84234a0e0bbdbc84c66a0cfde36ec3ff7f725d8c Mon Sep 17 00:00:00 2001
+From 29810f2c29448d595aea82f73799eb4bdbd426e9 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:59:44 -0600
-Subject: [PATCH 11/11] drm/v3d: check the ACPI power state before touching
+Subject: [PATCH 11/22] drm/v3d: check the ACPI power state before touching
  registers
 
 Under ACPI, runtime resume powers V3D up through its _PS0 method. _PS0
@@ -18,14 +18,13 @@ the power domain driver reports a failed power-up itself before the
 driver's resume runs, and there is no firmware-neutral way to ask the
 firmware for the state it actually reached.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/gpu/drm/v3d/v3d_power.c | 39 +++++++++++++++++++++++++++++++++
  1 file changed, 39 insertions(+)
 
 diff --git a/drivers/gpu/drm/v3d/v3d_power.c b/drivers/gpu/drm/v3d/v3d_power.c
-index f608e6d55..e2c1af3e3 100644
+index f608e6d5516a..e2c1af3e399d 100644
 --- a/drivers/gpu/drm/v3d/v3d_power.c
 +++ b/drivers/gpu/drm/v3d/v3d_power.c
 @@ -1,6 +1,7 @@

@@ -1,23 +1,22 @@
-From 4f2da534e01311669174b55b3dfa009da8bd8ad0 Mon Sep 17 00:00:00 2001
+From efcc0a9c2e463a46ca5fed931317ef86be411ae1 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Mon, 7 Dec 2026 10:56:30 -0600
-Subject: [PATCH 19/23] serial: 8250_bcm7271: use device_get_match_data()
+Subject: [PATCH 18/22] serial: 8250_bcm7271: use device_get_match_data()
 
 Look the rate table up with device_get_match_data() instead of matching
 the devicetree node again, so the driver can take its match data from a
 firmware description other than devicetree. No functional change.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/tty/serial/8250/8250_bcm7271.c | 10 ++++------
  1 file changed, 4 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/tty/serial/8250/8250_bcm7271.c b/drivers/tty/serial/8250/8250_bcm7271.c
-index 5f1140f05..190f38afa 100644
+index 65df87a65a46..23cb3d7bda63 100644
 --- a/drivers/tty/serial/8250/8250_bcm7271.c
 +++ b/drivers/tty/serial/8250/8250_bcm7271.c
-@@ -16,7 +16,8 @@
+@@ -17,7 +17,8 @@
  #include <linux/errno.h>
  #include <linux/device.h>
  #include <linux/io.h>
@@ -32,10 +31,10 @@ index 5f1140f05..190f38afa 100644
  {
  	struct resource *regs;
 -	const struct of_device_id *of_id = NULL;
- 	struct uart_8250_port *new_port;
  	struct device *dev = &pdev->dev;
  	struct brcmuart_priv *priv;
-@@ -972,11 +972,9 @@ static int brcmuart_probe(struct platform_device *pdev)
+ 	struct clk *baud_mux_clk;
+@@ -970,11 +970,9 @@ static int brcmuart_probe(struct platform_device *pdev)
  	if (!priv)
  		return -ENOMEM;
  

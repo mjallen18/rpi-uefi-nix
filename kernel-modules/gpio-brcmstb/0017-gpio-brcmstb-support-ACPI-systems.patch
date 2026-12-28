@@ -1,7 +1,7 @@
-From d6edc8d67f9f47c8f3690de3421427434e953461 Mon Sep 17 00:00:00 2001
+From aff56d406d9e01651c62788dd3258aaa228c4e8b Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Mon, 7 Dec 2026 10:38:30 -0600
-Subject: [PATCH 18/23] gpio: brcmstb: support ACPI systems
+Subject: [PATCH 17/22] gpio: brcmstb: support ACPI systems
 
 The Raspberry Pi 5's ACPI firmware describes BCM2712's two GPIO blocks
 as RPI1020, with the bank widths in a _DSD "brcm,gpio-bank-widths"
@@ -31,21 +31,20 @@ is requested, hci_bcm drives the Bluetooth radio's BT_ON (GPIO 29)
 through the chip, and Wi-Fi's WL_ON and SDIO pins keep the state the
 firmware left.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  MAINTAINERS                      |   1 +
- drivers/gpio/Kconfig             |  11 +-
+ drivers/gpio/Kconfig             |  10 ++
  drivers/gpio/gpio-brcmstb-test.c |  64 ++++++++++
  drivers/gpio/gpio-brcmstb.c      | 200 ++++++++++++++++++++++++++++---
- 4 files changed, 261 insertions(+), 15 deletions(-)
+ 4 files changed, 261 insertions(+), 14 deletions(-)
  create mode 100644 drivers/gpio/gpio-brcmstb-test.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 79bfe0c49..08ca57120 100644
+index a238d8586573..688c3b3cb274 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -5381,6 +5381,7 @@ M:	Florian Fainelli <florian.fainelli@broadcom.com>
+@@ -5539,6 +5539,7 @@ M:	Florian Fainelli <florian.fainelli@broadcom.com>
  R:	Broadcom internal kernel review list <bcm-kernel-feedback-list@broadcom.com>
  S:	Supported
  F:	Documentation/devicetree/bindings/gpio/brcm,brcmstb-gpio.yaml
@@ -54,23 +53,17 @@ index 79bfe0c49..08ca57120 100644
  
  BROADCOM BRCMSTB I2C DRIVER
 diff --git a/drivers/gpio/Kconfig b/drivers/gpio/Kconfig
-index a48586bb8..f20c4430a 100644
+index 55e4280029d8..5c14af1305b7 100644
 --- a/drivers/gpio/Kconfig
 +++ b/drivers/gpio/Kconfig
-@@ -245,12 +245,21 @@ config GPIO_BRCMSTB
- 	tristate "BRCMSTB GPIO support"
- 	default y if (ARCH_BRCMSTB || BMIPS_GENERIC)
- 	depends on ARCH_BRCMSTB || ARCH_BCM2835 || BMIPS_GENERIC || COMPILE_TEST
--	depends on OF
-+	depends on OF || ACPI
- 	select GPIO_GENERIC
- 	select IRQ_DOMAIN
+@@ -272,6 +272,16 @@ config GPIO_BRCMSTB
  	help
  	  Say yes here to enable GPIO support for Broadcom STB (BCM7XXX) SoCs.
  
 +config GPIO_BRCMSTB_KUNIT_TEST
 +	bool "KUnit tests for the BRCMSTB GPIO driver" if !KUNIT_ALL_TESTS
-+	depends on GPIO_BRCMSTB && KUNIT
++	depends on GPIO_BRCMSTB
++	depends on KUNIT=y || (KUNIT=m && GPIO_BRCMSTB=m)
 +	default KUNIT_ALL_TESTS
 +	help
 +	  Unit tests for the line numbering the driver uses when the firmware
@@ -82,7 +75,7 @@ index a48586bb8..f20c4430a 100644
  	depends on GPIOLIB
 diff --git a/drivers/gpio/gpio-brcmstb-test.c b/drivers/gpio/gpio-brcmstb-test.c
 new file mode 100644
-index 000000000..beaf8b314
+index 000000000000..beaf8b314805
 --- /dev/null
 +++ b/drivers/gpio/gpio-brcmstb-test.c
 @@ -0,0 +1,64 @@
@@ -151,7 +144,7 @@ index 000000000..beaf8b314
 +
 +kunit_test_suite(brcmstb_gpio_suite);
 diff --git a/drivers/gpio/gpio-brcmstb.c b/drivers/gpio/gpio-brcmstb.c
-index a5bee41e8..89a128308 100644
+index 82401a86b7aa..b9ab343981b2 100644
 --- a/drivers/gpio/gpio-brcmstb.c
 +++ b/drivers/gpio/gpio-brcmstb.c
 @@ -1,6 +1,7 @@
@@ -335,7 +328,7 @@ index a5bee41e8..89a128308 100644
 -		gpiochip_remove(&bank->chip.gc);
 +	if (priv->gc_added)
 +		gpiochip_remove(&priv->gc);
-+	else
++	else if (dev_of_node(&pdev->dev))
 +		list_for_each_entry(bank, &priv->bank_list, node)
 +			gpiochip_remove(&bank->chip.gc);
  }

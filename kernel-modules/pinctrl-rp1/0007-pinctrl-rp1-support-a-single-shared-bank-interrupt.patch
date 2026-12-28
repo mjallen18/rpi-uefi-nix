@@ -1,7 +1,7 @@
-From 6cba202a4ac82a593f8d75982a921d349caddc65 Mon Sep 17 00:00:00 2001
+From ae4165dbce1e4c82b13e29d5a5164bea3bb1e905 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:51:05 -0600
-Subject: [PATCH 07/11] pinctrl: rp1: support a single shared bank interrupt
+Subject: [PATCH 07/22] pinctrl: rp1: support a single shared bank interrupt
 
 The binding now allows one interrupt shared by all three banks, for
 hosts that route RP1's interrupts to a single line, such as the
@@ -24,14 +24,13 @@ A devicetree with three interrupts behaves as before, except that a
 bank interrupt whose parent isn't registered yet now defers probe
 instead of leaving the bank without interrupts.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/pinctrl/pinctrl-rp1.c | 84 ++++++++++++++++++++++++++---------
  1 file changed, 63 insertions(+), 21 deletions(-)
 
 diff --git a/drivers/pinctrl/pinctrl-rp1.c b/drivers/pinctrl/pinctrl-rp1.c
-index 69ab5d87d..408f6dd99 100644
+index 69ab5d87d4a3..408f6dd99e79 100644
 --- a/drivers/pinctrl/pinctrl-rp1.c
 +++ b/drivers/pinctrl/pinctrl-rp1.c
 @@ -9,7 +9,8 @@

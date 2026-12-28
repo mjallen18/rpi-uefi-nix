@@ -1,7 +1,7 @@
-From 6eaace6f02007b5065b62d785b402c923969c4dd Mon Sep 17 00:00:00 2001
+From eab765d798ea34b6e57e979c219eecfedf5dbf48 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:59:14 -0600
-Subject: [PATCH 10/11] drm/v3d: reset through the firmware without a reset
+Subject: [PATCH 10/22] drm/v3d: reset through the firmware without a reset
  controller or bridge
 
 V3D is reset through its reset controller or, on the parts without
@@ -21,7 +21,6 @@ controller. A devicetree with neither, which fails to probe today, now
 probes, and device_reset() reports on each GPU reset that there is
 nothing to reset it with.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/gpu/drm/v3d/v3d_drv.c | 19 +++++++++++++------
@@ -29,7 +28,7 @@ Signed-off-by: Matt Jallen <jalle008@proton.me>
  2 files changed, 23 insertions(+), 8 deletions(-)
 
 diff --git a/drivers/gpu/drm/v3d/v3d_drv.c b/drivers/gpu/drm/v3d/v3d_drv.c
-index 05a340eff..1663859b8 100644
+index 05a340effe35..1663859b8f36 100644
 --- a/drivers/gpu/drm/v3d/v3d_drv.c
 +++ b/drivers/gpu/drm/v3d/v3d_drv.c
 @@ -325,6 +325,7 @@ static int v3d_platform_drm_probe(struct platform_device *pdev)
@@ -67,7 +66,7 @@ index 05a340eff..1663859b8 100644
  	}
  
 diff --git a/drivers/gpu/drm/v3d/v3d_gem.c b/drivers/gpu/drm/v3d/v3d_gem.c
-index cf3df526e..87edffc2d 100644
+index 04ff073cc0d4..3aea71f292b0 100644
 --- a/drivers/gpu/drm/v3d/v3d_gem.c
 +++ b/drivers/gpu/drm/v3d/v3d_gem.c
 @@ -102,10 +102,18 @@ v3d_reset_by_bridge(struct v3d_dev *v3d)

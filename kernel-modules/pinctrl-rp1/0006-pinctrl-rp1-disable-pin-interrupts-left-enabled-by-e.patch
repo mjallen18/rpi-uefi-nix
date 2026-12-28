@@ -1,7 +1,7 @@
-From f6e21e51f45a626bf265e7818acfe3c6687313e9 Mon Sep 17 00:00:00 2001
+From e49068cfa122678b857fa75f8694f829131e3704 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 20:26:35 -0600
-Subject: [PATCH 06/11] pinctrl: rp1: disable pin interrupts left enabled by
+Subject: [PATCH 06/22] pinctrl: rp1: disable pin interrupts left enabled by
  earlier software
 
 The driver never clears a pin's interrupt enable at probe, so one left
@@ -15,14 +15,13 @@ Disable every pin's interrupt from the irqchip's init_hw() callback,
 before the interrupt domain is created. Pins that a consumer requests
 are enabled again as before.
 
-Assisted-by: Claude sparse
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/pinctrl/pinctrl-rp1.c | 18 ++++++++++++++++++
  1 file changed, 18 insertions(+)
 
 diff --git a/drivers/pinctrl/pinctrl-rp1.c b/drivers/pinctrl/pinctrl-rp1.c
-index f8b7a5f53..69ab5d87d 100644
+index f8b7a5f53bc6..69ab5d87d4a3 100644
 --- a/drivers/pinctrl/pinctrl-rp1.c
 +++ b/drivers/pinctrl/pinctrl-rp1.c
 @@ -908,6 +908,23 @@ static void rp1_gpio_irq_config(struct rp1_pin_info *pin, bool enable)

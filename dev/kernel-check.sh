@@ -16,7 +16,7 @@
 # warnings() runs in an `if` condition, where set -e is off: every step in it
 # has to return its failure explicitly.
 #
-#   dev/kernel-check.sh [linux-tree] [base]   (defaults ~/Projects/linux v7.3.7)
+#   dev/kernel-check.sh [linux-tree] [base]   (defaults ~/Projects/linux v7.4)
 #
 # Prints PASS|FAIL <sha> <check>; exits 1 on any FAIL. The sign-off rule is
 # left out here: the author signs the series after review, and the flake's
@@ -25,7 +25,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 tree=$(cd "${1:-$HOME/Projects/linux}" && pwd)
-base=${2:-v7.3.7}
+base=${2:-v7.4}
 
 if [ -z "${KERNEL_CHECK_ENV:-}" ]; then
   exec env KERNEL_CHECK_ENV=1 nix develop "$here#kernel" -c "$0" "$tree" "$base"

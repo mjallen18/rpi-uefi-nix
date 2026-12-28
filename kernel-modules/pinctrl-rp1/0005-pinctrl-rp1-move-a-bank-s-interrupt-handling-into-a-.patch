@@ -1,7 +1,7 @@
-From 045f7c3107e384501e4c0211d6cb3aa984ee39bc Mon Sep 17 00:00:00 2001
+From b80f9bdd7d023d0cebae534e9b1d2d3fbbdbde7b Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:50:43 -0600
-Subject: [PATCH 05/11] pinctrl: rp1: move a bank's interrupt handling into a
+Subject: [PATCH 05/22] pinctrl: rp1: move a bank's interrupt handling into a
  helper
 
 Split the part of the chained handler that handles one bank's pending
@@ -10,14 +10,13 @@ interrupt shared by all banks can use it too.
 
 No functional change.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/pinctrl/pinctrl-rp1.c | 34 +++++++++++++++++++++-------------
  1 file changed, 21 insertions(+), 13 deletions(-)
 
 diff --git a/drivers/pinctrl/pinctrl-rp1.c b/drivers/pinctrl/pinctrl-rp1.c
-index 39fc3ab80..f8b7a5f53 100644
+index 39fc3ab80323..f8b7a5f53bc6 100644
 --- a/drivers/pinctrl/pinctrl-rp1.c
 +++ b/drivers/pinctrl/pinctrl-rp1.c
 @@ -858,6 +858,26 @@ static const struct gpio_chip rp1_gpio_chip = {

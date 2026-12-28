@@ -1,7 +1,7 @@
-From f789a88fa6799aa094a268bd80ae713b51a58317 Mon Sep 17 00:00:00 2001
+From 3a0c12714fc7c28444241c84f46fdd55e34b5214 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:58:20 -0600
-Subject: [PATCH 08/11] drm/v3d: use device_get_match_data()
+Subject: [PATCH 08/22] drm/v3d: use device_get_match_data()
 
 of_device_get_match_data() only finds the match data of a devicetree
 node, so a V3D that firmware describes another way, such as an ACPI
@@ -11,14 +11,13 @@ probes as an unknown version.
 Use device_get_match_data(), which looks up the same of_match_table
 for both. No functional change on devicetree systems.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/gpu/drm/v3d/v3d_drv.c | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/gpu/drm/v3d/v3d_drv.c b/drivers/gpu/drm/v3d/v3d_drv.c
-index 8d914dbc3..e2baae83b 100644
+index 8d914dbc3315..e2baae83b15b 100644
 --- a/drivers/gpu/drm/v3d/v3d_drv.c
 +++ b/drivers/gpu/drm/v3d/v3d_drv.c
 @@ -24,6 +24,7 @@

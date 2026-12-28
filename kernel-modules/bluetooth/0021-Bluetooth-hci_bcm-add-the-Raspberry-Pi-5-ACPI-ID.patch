@@ -1,7 +1,7 @@
-From 9075d2ae3ced6aec577cc10b4d2a88a25f7e2f25 Mon Sep 17 00:00:00 2001
+From cb0afd86d28708211a2407003c7414914164e4b6 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Mon, 7 Dec 2026 11:06:27 -0600
-Subject: [PATCH 22/23] Bluetooth: hci_bcm: add the Raspberry Pi 5 ACPI ID
+Subject: [PATCH 21/22] Bluetooth: hci_bcm: add the Raspberry Pi 5 ACPI ID
 
 The Raspberry Pi 5's UEFI firmware describes the CYW43455's Bluetooth
 side as RPI1017, a UartSerialBusV2 device on the BCM2712's Bluetooth
@@ -17,14 +17,13 @@ Tested on a Raspberry Pi 5 booting with ACPI: hci0 loads the
 BCM4345C0 patch, survives power off/on and module reloads, and streamed
 A2DP audio for 30 minutes without a dropout.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/bluetooth/hci_bcm.c | 11 +++++++++++
  1 file changed, 11 insertions(+)
 
 diff --git a/drivers/bluetooth/hci_bcm.c b/drivers/bluetooth/hci_bcm.c
-index c1161b9c8..ec1551c84 100644
+index 0ddaf23b5a75..d2aa5d7cddde 100644
 --- a/drivers/bluetooth/hci_bcm.c
 +++ b/drivers/bluetooth/hci_bcm.c
 @@ -1332,6 +1332,16 @@ static struct bcm_device_data bcm43430_device_data = {

@@ -1,7 +1,7 @@
-From a5763707ee8186e4f979599788136c0901978e2c Mon Sep 17 00:00:00 2001
+From 4b39956a1f7ebd999f42159419509e37cbd5d454 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sun, 6 Dec 2026 01:16:29 -0600
-Subject: [PATCH 13/15] firmware: raspberrypi: add a mailbox driver for ACPI
+Subject: [PATCH 12/22] firmware: raspberrypi: add a mailbox driver for ACPI
  systems
 
 A Raspberry Pi 5 booted with ACPI firmware describes the VideoCore's
@@ -34,7 +34,6 @@ If the firmware refuses the handoff, the driver stays bound and the
 region reports failure, so RTC reads fail instead of hanging; it never
 falls back to touching the mailbox without ownership.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  MAINTAINERS                              |   7 +
@@ -49,10 +48,10 @@ Signed-off-by: Matt Jallen <jalle008@proton.me>
  create mode 100644 include/soc/bcm2835/raspberrypi-acpi.h
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 782389bd5..b40d26804 100644
+index 108f16c465a4..970a3f74ffb6 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -22809,6 +22809,13 @@ L:	linux-edac@vger.kernel.org
+@@ -23461,6 +23461,13 @@ L:	linux-edac@vger.kernel.org
  S:	Maintained
  F:	drivers/ras/amd/fmpm.c
  
@@ -67,10 +66,10 @@ index 782389bd5..b40d26804 100644
  M:	Jacopo Mondi <jacopo.mondi@ideasonboard.com>
  R:	Raspberry Pi Kernel Maintenance <kernel-list@raspberrypi.com>
 diff --git a/drivers/firmware/Kconfig b/drivers/firmware/Kconfig
-index b7cc11e4f..9e8067544 100644
+index 43e2e2a64594..418b1bac36c9 100644
 --- a/drivers/firmware/Kconfig
 +++ b/drivers/firmware/Kconfig
-@@ -143,6 +143,34 @@ config RASPBERRYPI_FIRMWARE
+@@ -146,6 +146,34 @@ config RASPBERRYPI_FIRMWARE
  	  This option enables support for communicating with the firmware on the
  	  Raspberry Pi.
  
@@ -106,7 +105,7 @@ index b7cc11e4f..9e8067544 100644
  	tristate "QEMU fw_cfg device support in sysfs"
  	depends on SYSFS && (ARM || ARM64 || LOONGARCH || PARISC || PPC_PMAC || RISCV || SPARC || X86)
 diff --git a/drivers/firmware/Makefile b/drivers/firmware/Makefile
-index be46f1e1d..9386105d0 100644
+index 50b338313152..fc7114c64322 100644
 --- a/drivers/firmware/Makefile
 +++ b/drivers/firmware/Makefile
 @@ -16,6 +16,7 @@ obj-$(CONFIG_ISCSI_IBFT)	+= iscsi_ibft.o
@@ -115,11 +114,11 @@ index be46f1e1d..9386105d0 100644
  obj-$(CONFIG_RASPBERRYPI_FIRMWARE) += raspberrypi.o
 +obj-$(CONFIG_RASPBERRYPI_FIRMWARE_ACPI) += raspberrypi-acpi.o
  obj-$(CONFIG_FW_CFG_SYSFS)	+= qemu_fw_cfg.o
+ obj-$(CONFIG_FW_ATTR_CLASS)	+= firmware_attributes_class.o
  obj-$(CONFIG_SYSFB)		+= sysfb.o
- obj-$(CONFIG_SYSFB_SIMPLEFB)	+= sysfb_simplefb.o
 diff --git a/drivers/firmware/raspberrypi-acpi-test.c b/drivers/firmware/raspberrypi-acpi-test.c
 new file mode 100644
-index 000000000..4a9a14c25
+index 000000000000..4a9a14c255a1
 --- /dev/null
 +++ b/drivers/firmware/raspberrypi-acpi-test.c
 @@ -0,0 +1,254 @@
@@ -379,7 +378,7 @@ index 000000000..4a9a14c25
 +kunit_test_suite(rpi_acpi_suite);
 diff --git a/drivers/firmware/raspberrypi-acpi.c b/drivers/firmware/raspberrypi-acpi.c
 new file mode 100644
-index 000000000..da54af677
+index 000000000000..da54af677c62
 --- /dev/null
 +++ b/drivers/firmware/raspberrypi-acpi.c
 @@ -0,0 +1,596 @@
@@ -981,7 +980,7 @@ index 000000000..da54af677
 +#endif
 diff --git a/include/soc/bcm2835/raspberrypi-acpi.h b/include/soc/bcm2835/raspberrypi-acpi.h
 new file mode 100644
-index 000000000..93cd404af
+index 000000000000..93cd404afc5d
 --- /dev/null
 +++ b/include/soc/bcm2835/raspberrypi-acpi.h
 @@ -0,0 +1,17 @@

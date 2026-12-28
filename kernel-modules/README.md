@@ -22,8 +22,8 @@ The patches are one series, developed as a kernel branch and exported with
 `git format-patch`. Don't edit the `.patch` files by hand.
 
 - Tree: `~/Projects/linux` (linux-stable), branch `rpi5-acpi`
-- Exported from: `9ea463d6b` (23 patches)
-- Base: `v7.3.7`, the mainline tag the flake's `linuxPackages_latest` is
+- Exported from: `40a2a6935` (24 commits; the two `fixup!`s folded into 22 patches)
+- Base: `v7.4`, the mainline tag the flake's `linuxPackages_latest` is
   built from. When nixpkgs moves to a new tag, rebase the branch onto it.
 
 Each derivation applies every patch in its driver's directory, in file-name
@@ -35,9 +35,9 @@ order, so the series' numbering decides the order.
 cd ~/Projects/linux
 dev=~/Projects/rpi-uefi-nixos
 $dev/dev/kernel-check.sh                  # every commit: checkpatch, W=1 C=2 builds; KUnit on HEAD
-git rebase --signoff v7.3.7               # the author signs, after review
+git rebase --signoff v7.4                 # the author signs, after review
 rm $dev/kernel-modules/{macb,pinctrl-rp1,v3d,raspberrypi-acpi,acpi-scan,gpio-brcmstb,8250-bcm7271,bluetooth}/*.patch
-git format-patch v7.3.7 -o /tmp/rpi5-acpi
+git format-patch v7.4 -o /tmp/rpi5-acpi   # fixup! commits: autosquash a copy first
 # move each patch into the directory of the driver it touches
 # (the scan.c one into acpi-scan/; the built-in drivers' directories are
 # the ones in builtin.nix)
@@ -50,6 +50,7 @@ Then run `nix build .#checks.x86_64-linux.{kernel-patches-checkpatch,acpi-kernel
 
 Every shipped patch carries the author's `Signed-off-by` (the
 `kernel-patches-checkpatch` check enforces it). Following the kernel's
-`Documentation/process/coding-assistants.rst`, AI-assisted commits are
-marked `Assisted-by:` and never signed off by the assistant; the human
-author adds the sign-off after reviewing the series.
+`Documentation/process/coding-assistants.rst`, the assistant never signs
+off; the human author adds the sign-off after reviewing the series. Since
+7.4 the kernel has no `Assisted-by:` tag: say how AI tools were used in the
+cover letter when sending the series upstream.

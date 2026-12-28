@@ -1,7 +1,7 @@
-From e7f07caeb03c88ef5a378b09289a859b2ed0c3f5 Mon Sep 17 00:00:00 2001
+From 9498a10b8a0b6d958c731bec9a9e743a7416c8a9 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sun, 6 Dec 2026 02:07:56 -0600
-Subject: [PATCH 15/15] cpufreq: add a Raspberry Pi driver for ACPI systems
+Subject: [PATCH 14/22] cpufreq: add a Raspberry Pi driver for ACPI systems
 
 On a devicetree boot the Raspberry Pi's ARM clock is set through the
 firmware by clk-raspberrypi, with cpufreq-dt on top. Both find their
@@ -19,7 +19,6 @@ reports what it set. Without devicetree or CPPC nothing fills in
 capacity_freq_ref, so set it to the maximum rate to keep frequency
 invariance working.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  MAINTAINERS                                   |   1 +
@@ -32,10 +31,10 @@ Signed-off-by: Matt Jallen <jalle008@proton.me>
  create mode 100644 drivers/cpufreq/raspberrypi-acpi-cpufreq.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index b40d26804..79bfe0c49 100644
+index 970a3f74ffb6..a238d8586573 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -22813,6 +22813,7 @@ RASPBERRY PI ACPI FIRMWARE MAILBOX DRIVER
+@@ -23465,6 +23465,7 @@ RASPBERRY PI ACPI FIRMWARE MAILBOX DRIVER
  M:	Matt Jallen <jalle008@proton.me>
  L:	linux-acpi@vger.kernel.org
  S:	Maintained
@@ -44,7 +43,7 @@ index b40d26804..79bfe0c49 100644
  F:	include/soc/bcm2835/raspberrypi-acpi.h
  
 diff --git a/drivers/cpufreq/Kconfig.arm b/drivers/cpufreq/Kconfig.arm
-index a441668f9..0be8834a4 100644
+index a441668f9e0c..0be8834a44e3 100644
 --- a/drivers/cpufreq/Kconfig.arm
 +++ b/drivers/cpufreq/Kconfig.arm
 @@ -172,6 +172,27 @@ config ARM_RASPBERRYPI_CPUFREQ
@@ -76,7 +75,7 @@ index a441668f9..0be8834a4 100644
  	bool "Samsung S3C64XX"
  	depends on CPU_S3C6410 || COMPILE_TEST
 diff --git a/drivers/cpufreq/Makefile b/drivers/cpufreq/Makefile
-index 6c7a39b7f..ae3b8e7a6 100644
+index 6c7a39b7f8d2..ae3b8e7a6792 100644
 --- a/drivers/cpufreq/Makefile
 +++ b/drivers/cpufreq/Makefile
 @@ -72,6 +72,7 @@ obj-$(CONFIG_PXA3xx)			+= pxa3xx-cpufreq.o
@@ -89,7 +88,7 @@ index 6c7a39b7f..ae3b8e7a6 100644
  obj-$(CONFIG_ARM_SA1110_CPUFREQ)	+= sa1110-cpufreq.o
 diff --git a/drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c b/drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c
 new file mode 100644
-index 000000000..364ae39d4
+index 000000000000..364ae39d48c4
 --- /dev/null
 +++ b/drivers/cpufreq/raspberrypi-acpi-cpufreq-test.c
 @@ -0,0 +1,99 @@
@@ -194,7 +193,7 @@ index 000000000..364ae39d4
 +kunit_test_suite(rpi_acpi_cpufreq_suite);
 diff --git a/drivers/cpufreq/raspberrypi-acpi-cpufreq.c b/drivers/cpufreq/raspberrypi-acpi-cpufreq.c
 new file mode 100644
-index 000000000..447dc0cd7
+index 000000000000..447dc0cd7328
 --- /dev/null
 +++ b/drivers/cpufreq/raspberrypi-acpi-cpufreq.c
 @@ -0,0 +1,202 @@

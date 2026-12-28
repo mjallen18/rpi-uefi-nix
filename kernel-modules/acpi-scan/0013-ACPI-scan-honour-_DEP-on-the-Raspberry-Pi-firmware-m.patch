@@ -1,7 +1,7 @@
-From 8aaaee016067c233a81203000991edcfe75883e8 Mon Sep 17 00:00:00 2001
+From 32a5fa839cfa70025241e5a904d66dd7b9f1aff8 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sun, 6 Dec 2026 01:59:10 -0600
-Subject: [PATCH 14/15] ACPI: scan: honour _DEP on the Raspberry Pi firmware
+Subject: [PATCH 13/22] ACPI: scan: honour _DEP on the Raspberry Pi firmware
  mailbox
 
 On a Raspberry Pi 5 with ACPI firmware the real-time clock is an ACPI
@@ -16,14 +16,13 @@ Honour _DEP on RPI1012. The mailbox driver clears the dependency once
 it owns the mailbox and serves the region; if it never does, there is
 no working RTC to register anyway.
 
-Assisted-by: Claude
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/acpi/scan.c | 1 +
  1 file changed, 1 insertion(+)
 
 diff --git a/drivers/acpi/scan.c b/drivers/acpi/scan.c
-index ba2f03854..0dfd99f34 100644
+index 9218264f8da1..64e9f9ed1fa5 100644
 --- a/drivers/acpi/scan.c
 +++ b/drivers/acpi/scan.c
 @@ -932,6 +932,7 @@ static const char * const acpi_honor_dep_ids[] = {

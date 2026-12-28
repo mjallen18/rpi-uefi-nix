@@ -1,7 +1,7 @@
-From f5957c4e1d477173adcb1b1a212822bfab299688 Mon Sep 17 00:00:00 2001
+From e9787ed3338d27cdb35cbaba8a23e39929e3264c Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:44:59 -0600
-Subject: [PATCH 02/11] net: macb: probe without clocks when firmware describes
+Subject: [PATCH 02/22] net: macb: probe without clocks when firmware describes
  none
 
 Firmware that keeps the clocks to itself, such as ACPI on the
@@ -31,17 +31,16 @@ Two things depend on the pclk rate:
 Devices that do describe pclk take the same paths as before: the
 divider ladder and the PTP setup are unchanged.
 
-Assisted-by: Claude sparse
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/net/ethernet/cadence/macb_main.c | 26 ++++++++++++++++++++----
  1 file changed, 22 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/net/ethernet/cadence/macb_main.c b/drivers/net/ethernet/cadence/macb_main.c
-index 8faea55de..09c995832 100644
+index f7089113160e..65be2f3afb58 100644
 --- a/drivers/net/ethernet/cadence/macb_main.c
 +++ b/drivers/net/ethernet/cadence/macb_main.c
-@@ -2918,6 +2918,15 @@ static u32 macb_mdc_clk_div(struct macb *bp)
+@@ -3205,6 +3205,15 @@ static u32 macb_mdc_clk_div(struct macb *bp)
  	u32 config;
  	unsigned long pclk_hz;
  
@@ -51,13 +50,13 @@ index 8faea55de..09c995832 100644
 +	 * management clock costs nothing that matters.
 +	 */
 +	if (!bp->pclk)
-+		return macb_is_gem(bp) ? GEM_BF(CLK, GEM_CLK_DIV224) :
++		return macb_is_gem(&bp->info) ? GEM_BF(CLK, GEM_CLK_DIV224) :
 +					 MACB_BF(CLK, MACB_CLK_DIV64);
 +
- 	if (macb_is_gem(bp))
+ 	if (macb_is_gem(&bp->info))
  		return gem_mdc_clk_div(bp);
  
-@@ -4582,6 +4591,12 @@ static void macb_configure_caps(struct macb *bp,
+@@ -5003,6 +5012,12 @@ static void macb_configure_caps(struct macb *bp,
  
  	bp->caps = dt_conf->caps;
  
@@ -70,7 +69,7 @@ index 8faea55de..09c995832 100644
  	if (!dt_conf->usrio)
  		bp->caps |= MACB_CAPS_USRIO_DISABLED;
  
-@@ -4666,16 +4681,19 @@ static int macb_clk_init_dflt(struct platform_device *pdev, struct clk **pclk,
+@@ -5087,16 +5102,19 @@ static int macb_clk_init_dflt(struct platform_device *pdev, struct clk **pclk,
  		*pclk = pdata->pclk;
  		*hclk = pdata->hclk;
  	} else {

@@ -1,7 +1,7 @@
-From 284b34289974591b58fa67199d589ade5739ff50 Mon Sep 17 00:00:00 2001
+From b7c23d0e46f89d8d23bd440f4bd5c48be712b1d2 Mon Sep 17 00:00:00 2001
 From: Matt Jallen <jalle008@proton.me>
 Date: Sat, 5 Dec 2026 18:44:02 -0600
-Subject: [PATCH 01/11] net: macb: use firmware-agnostic property helpers
+Subject: [PATCH 01/22] net: macb: use firmware-agnostic property helpers
 
 macb_probe() reads its match data, MAC address and PHY mode through
 OF-only helpers, so it gets none of them on a device that firmware
@@ -27,14 +27,13 @@ in that node's _DSD, if there are any.
 
 No functional change for devicetrees that follow the binding.
 
-Assisted-by: Claude sparse
 Signed-off-by: Matt Jallen <jalle008@proton.me>
 ---
  drivers/net/ethernet/cadence/macb_main.c | 16 +++++++---------
  1 file changed, 7 insertions(+), 9 deletions(-)
 
 diff --git a/drivers/net/ethernet/cadence/macb_main.c b/drivers/net/ethernet/cadence/macb_main.c
-index ab9f6f25c..8faea55de 100644
+index 3b3af01e000a..f7089113160e 100644
 --- a/drivers/net/ethernet/cadence/macb_main.c
 +++ b/drivers/net/ethernet/cadence/macb_main.c
 @@ -26,10 +26,10 @@
@@ -49,7 +48,7 @@ index ab9f6f25c..8faea55de 100644
  #include <linux/pm_runtime.h>
  #include <linux/ptp_classify.h>
  #include <linux/reset.h>
-@@ -5799,10 +5799,8 @@ static const struct macb_config default_gem_config = {
+@@ -6239,10 +6239,8 @@ static const struct macb_config default_gem_config = {
  static int macb_probe(struct platform_device *pdev)
  {
  	struct clk *pclk, *hclk = NULL, *tx_clk = NULL, *rx_clk = NULL;
@@ -60,7 +59,7 @@ index ab9f6f25c..8faea55de 100644
  	struct net_device *netdev;
  	struct resource *regs;
  	u32 wtrmrk_rst_val;
-@@ -5816,7 +5814,7 @@ static int macb_probe(struct platform_device *pdev)
+@@ -6257,7 +6255,7 @@ static int macb_probe(struct platform_device *pdev)
  	if (IS_ERR(mem))
  		return PTR_ERR(mem);
  
@@ -69,7 +68,7 @@ index ab9f6f25c..8faea55de 100644
  	if (!macb_config)
  		macb_config = &default_gem_config;
  
-@@ -5956,18 +5954,18 @@ static int macb_probe(struct platform_device *pdev)
+@@ -6409,18 +6407,18 @@ static int macb_probe(struct platform_device *pdev)
  	if (bp->caps & MACB_CAPS_NEEDS_RSTONUBR)
  		bp->rx_intr_mask |= MACB_BIT(RXUBR);
  
