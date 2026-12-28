@@ -16,7 +16,7 @@ stdenv.mkDerivation {
   inherit (kernel) src;
 
   # The macb part of the rpi5-acpi series (kernel-modules/README.md), in order.
-  patches = lib.filesystem.listFilesRecursive ./macb;
+  patches = lib.filesystem.listFilesRecursive (import ./series.nix kernel.version + "/macb");
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
 

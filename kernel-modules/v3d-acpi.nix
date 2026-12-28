@@ -18,7 +18,7 @@ stdenv.mkDerivation {
   inherit (kernel) src;
 
   # The v3d part of the rpi5-acpi series (kernel-modules/README.md), in order.
-  patches = lib.filesystem.listFilesRecursive ./v3d;
+  patches = lib.filesystem.listFilesRecursive (import ./series.nix kernel.version + "/v3d");
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
 

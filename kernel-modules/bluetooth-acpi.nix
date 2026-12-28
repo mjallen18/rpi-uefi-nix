@@ -20,7 +20,7 @@ stdenv.mkDerivation {
   inherit (kernel) src;
 
   # The Bluetooth part of the rpi5-acpi series (kernel-modules/README.md).
-  patches = lib.filesystem.listFilesRecursive ./bluetooth;
+  patches = lib.filesystem.listFilesRecursive (import ./series.nix kernel.version + "/bluetooth");
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
 

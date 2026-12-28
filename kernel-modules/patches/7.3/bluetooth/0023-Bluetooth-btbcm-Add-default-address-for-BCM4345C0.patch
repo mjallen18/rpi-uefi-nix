@@ -1,0 +1,60 @@
+From 9ea463d6b790a92b0670b2a9856b623251c0e2ab Mon Sep 17 00:00:00 2001
+From: Matt Jallen <jalle008@proton.me>
+Date: Mon, 7 Dec 2026 22:02:56 -0600
+Subject: [PATCH 23/23] Bluetooth: btbcm: Add default address for BCM4345C0
+
+A BCM4345C0 (CYW43455) reports 43:45:C0:00:1F:AC once its firmware
+patch is loaded, on every board: it is the patch's placeholder, not an
+address the board was given. The Raspberry Pi 3B+, 4 and 5 all have
+this radio and all came up with that same address, so two of them in
+range collide, and the address their firmware supplies in
+local-bd-address was never applied because btbcm took the default as
+valid.
+
+Add it to the list of default addresses, so the controller is marked
+as having an invalid address and hci_bcm takes local-bd-address from
+the firmware, as it does for the BCM43430A1 and BCM4345C5. Without such
+a property the controller starts unconfigured, like those.
+
+Tested on a Raspberry Pi 5 booting with ACPI: the controller now uses
+the board's address from local-bd-address instead of 43:45:C0:00:1F:AC.
+
+Assisted-by: Claude
+Signed-off-by: Matt Jallen <jalle008@proton.me>
+---
+ drivers/bluetooth/btbcm.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/bluetooth/btbcm.c b/drivers/bluetooth/btbcm.c
+index 463d59890..d2fd875a9 100644
+--- a/drivers/bluetooth/btbcm.c
++++ b/drivers/bluetooth/btbcm.c
+@@ -29,6 +29,7 @@
+ #define BDADDR_BCM4324B3 (&(bdaddr_t) {{0x00, 0x00, 0x00, 0xb3, 0x24, 0x43}})
+ #define BDADDR_BCM4330B1 (&(bdaddr_t) {{0x00, 0x00, 0x00, 0xb1, 0x30, 0x43}})
+ #define BDADDR_BCM4334B0 (&(bdaddr_t) {{0x00, 0x00, 0x00, 0xb0, 0x34, 0x43}})
++#define BDADDR_BCM4345C0 (&(bdaddr_t) {{0xac, 0x1f, 0x00, 0xc0, 0x45, 0x43}})
+ #define BDADDR_BCM4345C5 (&(bdaddr_t) {{0xac, 0x1f, 0x00, 0xc5, 0x45, 0x43}})
+ #define BDADDR_BCM43341B (&(bdaddr_t) {{0xac, 0x1f, 0x00, 0x1b, 0x34, 0x43}})
+ 
+@@ -120,6 +121,9 @@ int btbcm_check_bdaddr(struct hci_dev *hdev)
+ 	 *
+ 	 * The address AA:AA:AA:AA:AA:AA indicates a BCM43430A1 controller
+ 	 * with no configured address.
++	 *
++	 * The address 43:45:C0:00:1F:AC indicates a BCM4345C0 controller
++	 * with no configured address.
+ 	 */
+ 	if (!bacmp(&bda->bdaddr, BDADDR_BCM20702A0) ||
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM20702A1) ||
+@@ -127,6 +131,7 @@ int btbcm_check_bdaddr(struct hci_dev *hdev)
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM4324B3) ||
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM4330B1) ||
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM4334B0) ||
++	    !bacmp(&bda->bdaddr, BDADDR_BCM4345C0) ||
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM4345C5) ||
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM43430A0) ||
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM43430A1) ||
+-- 
+2.56.1
+

@@ -244,10 +244,17 @@ in
         # operation region, so the kernel can set the system clock from it at
         # boot; and the GPIO (GIO0, GIO1) and Bluetooth UART (BTU0) drivers,
         # built in on the pi5 kernel, bind under ACPI.
-        boot.kernelPatches = map (patch: {
-          name = lib.removeSuffix ".patch" (baseNameOf patch);
-          inherit patch;
-        }) (lib.concatMap lib.filesystem.listFilesRecursive (import ../kernel-modules/builtin.nix));
+        boot.kernelPatches =
+          map
+            (patch: {
+              name = lib.removeSuffix ".patch" (baseNameOf patch);
+              inherit patch;
+            })
+            (
+              lib.concatMap lib.filesystem.listFilesRecursive (
+                import ../kernel-modules/builtin.nix kernelPackages.kernel.version
+              )
+            );
 
         boot.initrd.availableKernelModules = [
           "nvme"

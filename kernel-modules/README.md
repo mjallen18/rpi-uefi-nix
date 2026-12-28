@@ -29,6 +29,14 @@ The patches are one series, developed as a kernel branch and exported with
 Each derivation applies every patch in its driver's directory, in file-name
 order, so the series' numbering decides the order.
 
+## Kernel versions
+
+`patches/<version>/` holds one export per supported kernel release, and
+`series.nix` picks one by the kernel's version, so a host does not have to
+move kernels when the flake does. `patches/7.3/` is the export from
+`v7.3.7`; `patches/7.4/` is the current branch. Drop a set, with its flake
+checks, once no host runs that kernel.
+
 ## Re-exporting
 
 ```sh
@@ -36,7 +44,7 @@ cd ~/Projects/linux
 dev=~/Projects/rpi-uefi-nixos
 $dev/dev/kernel-check.sh                  # every commit: checkpatch, W=1 C=2 builds; KUnit on HEAD
 git rebase --signoff v7.4                 # the author signs, after review
-rm $dev/kernel-modules/{macb,pinctrl-rp1,v3d,raspberrypi-acpi,acpi-scan,gpio-brcmstb,8250-bcm7271,bluetooth}/*.patch
+rm $dev/kernel-modules/patches/7.4/{macb,pinctrl-rp1,v3d,raspberrypi-acpi,acpi-scan,gpio-brcmstb,8250-bcm7271,bluetooth}/*.patch
 git format-patch v7.4 -o /tmp/rpi5-acpi   # fixup! commits: autosquash a copy first
 # move each patch into the directory of the driver it touches
 # (the scan.c one into acpi-scan/; the built-in drivers' directories are

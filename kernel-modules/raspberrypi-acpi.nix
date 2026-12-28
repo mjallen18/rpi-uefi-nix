@@ -17,7 +17,9 @@ stdenv.mkDerivation {
   # The mailbox part of the rpi5-acpi series (kernel-modules/README.md), in
   # order. The scan.c change is built in: modules/default.nix applies
   # kernel-modules/acpi-scan/ through boot.kernelPatches.
-  patches = lib.filesystem.listFilesRecursive ./raspberrypi-acpi;
+  patches = lib.filesystem.listFilesRecursive (
+    import ./series.nix kernel.version + "/raspberrypi-acpi"
+  );
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
 

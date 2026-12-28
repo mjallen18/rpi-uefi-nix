@@ -16,7 +16,7 @@ stdenv.mkDerivation {
   inherit (kernel) src;
 
   # The pinctrl-rp1 part of the rpi5-acpi series (kernel-modules/README.md), in order.
-  patches = lib.filesystem.listFilesRecursive ./pinctrl-rp1;
+  patches = lib.filesystem.listFilesRecursive (import ./series.nix kernel.version + "/pinctrl-rp1");
 
   nativeBuildInputs = kernel.moduleBuildDependencies;
 
