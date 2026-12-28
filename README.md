@@ -1,4 +1,4 @@
-# rpi-uefi-nixos
+# rpi-uefi-nix
 
 EDK2 UEFI firmware (`RPI_EFI.fd`) for the Raspberry Pi 4 and 5, built from
 source, plus a NixOS module that boots a Pi through it with systemd-boot.
@@ -6,8 +6,8 @@ source, plus a NixOS module that boots a Pi through it with systemd-boot.
 - **Pi 5**: built from the `mjallen18/{edk2,edk2-platforms,edk2-non-osi}`
   forks: persistent NVRAM, ACPI with RP1 Ethernet/USB/SDIO, I2C/GPIO,
   watchdog, thermal, a mailbox CPU-clock node.
-- **Pi 4**: upstream tianocore, with edk2-platforms from the fork's
-  `rpi4-armmonitorlib` branch.
+- **Pi 4**: the same `mjallen18/edk2`, with `edk2-platforms` from the fork
+  (upstream plus an `ArmMonitorLib` mapping) and upstream `edk2-non-osi`.
 
 What works and what doesn't, per board and boot mode: [docs/STATUS.md](docs/STATUS.md).
 
@@ -24,7 +24,7 @@ They're available for `aarch64-linux` (native) and `x86_64-linux`
 (cross-compiled, about 2 minutes each):
 
 ```sh
-nix build github:<owner>/rpi-uefi-nixos#edk2-rpi5
+nix build github:mjallen18/rpi-uefi-nix#edk2-rpi5
 ```
 
 Builds are reproducible: rebuilding a pin gives a bit-identical
@@ -42,7 +42,7 @@ Pins live in `pkgs/sources.nix`. `overlays.default` adds the set as
 
 ```nix
 {
-  inputs.rpi-uefi.url = "github:<owner>/rpi-uefi-nixos";
+  inputs.rpi-uefi.url = "github:mjallen18/rpi-uefi-nix";
 
   outputs = { nixpkgs, rpi-uefi, ... }: {
     nixosConfigurations.pi5 = nixpkgs.lib.nixosSystem {
