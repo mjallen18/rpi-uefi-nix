@@ -11,5 +11,7 @@ lib.makeScope newScope (self: {
 
   rpi-uefi-report = self.callPackage ./rpi-uefi-report.nix { };
 
+  rpi-uefi-vars = self.callPackage ./rpi-uefi-vars.nix { };
+
   brcmfmac-dmi-aliases = self.callPackage ./brcmfmac-dmi-aliases.nix { };
 })

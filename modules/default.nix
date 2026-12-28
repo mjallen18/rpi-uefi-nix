@@ -209,6 +209,9 @@ in
             inherit (cfg) firmwarePath;
             image = cfg.package;
           })
+          # Runtime writes to UEFI variables don't reach RPI_EFI.fd by
+          # themselves: `efibootmgr -n N && rpi-uefi-vars persist BootNext`.
+          (rpiPkgs.rpi-uefi-vars.override { inherit (cfg) firmwarePath; })
         ];
 
         system.build = {
