@@ -1,0 +1,70 @@
+name: Update
+
+# Opens (or refreshes) one pull request for newer flake inputs and one for
+# newer source pins in pkgs/sources.nix. Needs the repository setting
+# "Allow GitHub Actions to create and approve pull requests".
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: write
+  pull-requests: write
+  # To start CI on the update branch: pushes and pull requests made with
+  # GITHUB_TOKEN don't trigger workflows by themselves.
+  actions: write
+
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: flake
+            title: "flake: update inputs"
+          - kind: pins
+            title: "sources: update pins"
+    runs-on: ubuntu-24.04
+    concurrency: update-${{ matrix.kind }}
+    env:
+      BRANCH: update/${{ matrix.kind }}
+      TITLE: ${{ matrix.title }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Update flake inputs
+        if: matrix.kind == 'flake'
+        run: |
+          nix flake update 2> log
+          cat log
+          { echo '```'; grep -v '^warning:' log || true; echo '```'; } > body.md
+      - name: Update source pins
+        if: matrix.kind == 'pins'
+        run: |
+          python3 dev/update-pins.py > body.md
+          cat body.md
+      - name: Open or refresh the pull request
+        run: |
+          if git diff --quiet; then
+            echo "Nothing to update."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add flake.lock pkgs/sources.nix
+          git commit -m "$TITLE"
+          # Leave the branch alone if it already holds exactly this update.
+          if git fetch -q origin "$BRANCH" && git diff --quiet HEAD FETCH_HEAD; then
+            echo "$BRANCH is already up to date."
+          else
+            git push --force origin "$BRANCH"
+            gh workflow run ci.yml --ref "$BRANCH"
+          fi
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[]')" ]; then
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file body.md
+          else
+            gh pr edit "$BRANCH" --body-file body.md
+          fi
